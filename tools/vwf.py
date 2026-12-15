@@ -17,7 +17,13 @@ def renderer():
         emit(op)
         jumps[len(code)]=s
         emit('00')
-    emit('c1 78 fe 6e')          # displaced pop bc / ld a,b / cp $6e
+    emit('c1 78 fe 8e')          # IDs $400+ address species descriptors
+    jr('38','normal')
+    # Switch the active font bank without disturbing the caller saved by $2229.
+    emit('d6 4e 47 3e 07 ea 35 c6 ea 00 20')
+    jr('18','vwf')
+    mark('normal')
+    emit('fe 6e')
     jr('30','vwf')
     emit('2e 00 c3 00 2c')       # native loop branches back to $2c00
     mark('vwf')

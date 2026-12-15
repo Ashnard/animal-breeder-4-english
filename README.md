@@ -28,7 +28,7 @@ docker run --rm --network none -v "${PWD}/gbemu-cli:/src" -w /src gcc:14-bookwor
 python -X utf8 tools/qa.py
 ```
 
-Inspect `work/player/sheet.png` and `work/animal/sheet.png`. The latter uses a diagnostic ROM that redirects the player scene to the animal handler. Never distribute `work/second.gbc`. Run `python tools/qa.py --cached` only to recheck existing captures.
+Inspect `work/player/sheet.png` and `work/animal/sheet.png`. The latter uses a diagnostic ROM that redirects the player scene to the animal handler. Never distribute `work/second.gbc`. Run `python tools/qa.py --cached` only to recheck existing captures. Check all 128 species labels in both fields with `python tools/species_qa.py --cached`; omit `--cached` to recapture them in the emulator.
 
 For a manual route use `python tools/boot.py base 540,start:60,a:60,a:120 original`. Each key is held for four frames followed by the indicated wait. Use `python tools/tiles.py work/original/3.vram` for the tiles, map and raw ROM matches.
 

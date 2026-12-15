@@ -2,6 +2,7 @@ from pathlib import Path
 from hashlib import sha1
 import check_rom
 import vwf
+import species
 import json
 import bps
 from font import label, sign, encode, decode
@@ -71,6 +72,7 @@ def build():
         data[o:end]=b
     graphics(put,src)
     vwf.install(put,src,json.loads((ROOT/'intro.json').read_text(encoding='utf8')))
+    species.install(put,src)
     put(0x14e,((sum(data)-sum(data[0x14e:0x150]))&65535).to_bytes(2,'big'))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_bytes(data)

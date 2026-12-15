@@ -6,9 +6,13 @@ All ROM offsets are hexadecimal file offsets unless banked. The game is CGB-only
 |---|---|---|
 | Title | 3F8C98, six rows of six 2bpp tiles with 100 hex byte stride | Replace sign text only. Preserve title logo and surrounding scenery. |
 | Player setup | Bank 0B, maps 2DEF5 and 2DDDB, 20×7 attributes followed by tile IDs | English prompt and choice tiles in VBK 1 slots 40–6F. |
-| Animal naming | Map 2E00F | Type and Name labels. Dynamic species remains in Japanese. |
+| Animal naming | Map 2E00F | Type and Name labels. Species name uses the translated table (see below). |
 | Naming highlights | 2DBBF and 2DC7F, Hira/Kana at 2D9BF and 2DA3F | 8×16 OBJ pairs. Boy shares the first and last two columns with Girl. |
 | Story | F9:4010 and following three pointers at ten-byte intervals | Four proportional pages, then original renderer. |
+
+## Species names
+
+The 128 species names use little-endian pointers at file offset 5C858 (17:4858). Their 16-bit kana strings occupy 17:49D8–4F7A and end with F000. tools/species.py records them in species.tsv and moves the English strings, tile records and glyphs to bank 17 at 5E100, 404A and 7000. The renderer hook treats IDs from 0400 as species descriptors, switches the active font bank to 7 and draws each eight-pixel chunk. Names wider than 64 pixels use three-column cuts from the NARROW table; all 128 labels fit one eight-tile field.
 
 ## Keyboard
 
