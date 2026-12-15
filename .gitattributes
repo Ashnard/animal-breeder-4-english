@@ -1,0 +1,25 @@
+* text=auto eol=lf
+*.sfc binary
+*.smc binary
+*.gba binary
+*.nds binary
+*.bin binary
+*.cue binary
+*.iso binary
+*.png binary
+*.bps binary
+*.ips binary
+*.xdelta binary
+*.gb binary
+*.gbc binary
+*.nes binary
+*.pce binary
+*.cso binary
+*.chd binary
+*.img binary
+*.bmp binary
+*.gif binary
+*.jpg binary
+*.ttf binary
+*.otf binary
+*.zip binary

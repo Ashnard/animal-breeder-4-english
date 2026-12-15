@@ -1,0 +1,23 @@
+# Opening graphics and text
+
+All ROM offsets are hexadecimal file offsets unless banked. The game is CGB-only with MBC5, battery-backed RAM, 256 ROM banks and 32 KiB save RAM.
+
+| Screen | Source | Treatment |
+|---|---|---|
+| Title | 3F8C98, six rows of six 2bpp tiles with 100 hex byte stride | Replace sign text only. Preserve title logo and surrounding scenery. |
+| Player setup | Bank 0B, maps 2DEF5 and 2DDDB, 20×7 attributes followed by tile IDs | English prompt and choice tiles in VBK 1 slots 40–6F. |
+| Animal naming | Map 2E00F | Type and Name labels. Dynamic species remains in Japanese. |
+| Naming highlights | 2DBBF and 2DC7F, Hira/Kana at 2D9BF and 2DA3F | 8×16 OBJ pairs. Boy shares the first and last two columns with Girl. |
+| Story | F9:4010 and following three pointers at ten-byte intervals | Four proportional pages, then original renderer. |
+
+## Keyboard
+
+The initializers at 0B:4000 and 0B:4090 call 0B:6570 while the LCD is off. It loads a 16×3 tile sheet at 0B:6600 via 25D8, sets C232 to 2, calls 47EB to redraw the grid and mode buttons and tail-calls the displaced 1EC4. Both subsequent zero stores are disabled. Handler 4847 indexes the table at 4871. Layout 2 points to 4987, with 17 two-byte cells per row. C220 holds the six-character buffer. Latin A and B are 0034 and 0035. Keep VBK 1 tiles 70–7E clear for live text.
+
+## Proportional dialogue
+
+The opening event stream uses little-endian address plus bank and a fourth parameter. Text is little-endian words, E000 breaks a line and F000 ends the page. Automatic wrap occurs at 14 cells. The 14×3 window uses bank 1 tiles 40–4D, 50–5D and 60–6D. Each line has 112 pixels.
+
+Edit intro.json, one array per page. tools/vwf.py allocates translated pages at F9:7940 and emits tile IDs from 0200. The game multiplies each ID by 16 and adds 4E4A in bank FF. The hook at 00:2BFD jumps to 00:3CD0 after the bank switch. Ordinary glyphs resume at 2C00. Higher addresses select descriptors at FF:6E4A containing a signed starting x and pointers to 8-byte width/bitmap records at FF:6200. The builder calculates line breaks and fragment membership. The CPU shifts and combines glyph rows using their advances on an eight-byte stack buffer and writes both bitplanes through the original LCD wait routine. No persistent WRAM allocation.
+
+The descriptor pool holds 283 unique fragments. Four pages use 82. The current linker expects the first four consecutive opening commands. Extend the bank allocator and parse events before expanding the script. Variable substitution, live names, other box sizes and the rest of the game's graphics still need separate coverage.
