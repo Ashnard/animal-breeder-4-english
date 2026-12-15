@@ -55,6 +55,21 @@ Box layouts are 4-byte records written by `2812` into `C17A + index*4` and read 
 
 The current corpus is 1,889 streams / 50,967 words / 4,136 lines across banks `0A,0C–0D,17,19,66` and `F4–FD`, including the F9 prologue, FA/FB menus and shop text, and FC encyclopedia entries. The 90th percentile line is 14 glyphs, matching the opening box; the longest pre-`E000` run is 43 glyphs (relies on the engine's auto-wrap, e.g. `3EE45D`). Overlapping padding/coincidental triple-only matches remain to be reviewed before batching. Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
 
-## Build/QA command
+## General proportional renderer and linker
 
-`python -X utf8 tools/text.py` verifies the corpus decoder round-trip and prints counts. `--dump PATH` writes the decoded corpus as JSON.
+The old renderer at `3CD0` still serves native glyphs, bank-FF opening descriptors (`0200`–`031A`) and bank-7 species descriptors (`0400`–`06FA`). A stub at `2BDD` now intercepts glyph words whose high byte is at least `10` and routes them to a general renderer:
+
+- General descriptor ID = `(bank << 8) | slot`, with `slot` 0–255. The high byte is the actual ROM bank, so it must avoid control high bytes.
+- Each selected free bank holds 256 16-byte descriptor records at CPU `4000`–`4FFF` (file offset `+0000`), a copy of the 72-character glyph table at CPU `7D00` (file offset `+3D00`), and relocated stream bytes at CPU `5000`–`7CFF` (file offset `+1000`).
+- The stub saves the full word, computes the VRAM destination via `2C90`, pushes the bank history via `2229`, and switches to the descriptor bank. Bank switching is reversed by the original `2C10` path.
+- The record format is unchanged: signed 8px start offset followed by absolute glyph-record pointers (`7D00 + 8*index`), zero-terminated and padded to 16 bytes.
+
+`tools/general.py` implements `Allocator` (free-bank pool discovery, descriptor interning, stream placement), `encode_stream` (splits at `{XXXX}` controls, encodes each static segment as 8px descriptor chunks, preserves `{E000}`/`{F000}` and other controls), `layout_cells` (per-line cell width with control placeholders), `patch_stream` (event and direct-call reference patching) and `install_translations` (build hook for `translations.json`, optional per-stream `max_width`, `max_cells` and `control_cells`). `tools/build.py` runs the linker when `translations.json` exists.
+
+Static control tables (`70/40/80/90/A0/B0`) are relocated by `install_control_tables` into bank-0 free space after the renderer, and the `LD HL,<old>` bank-0 references are patched. `controls.json` supplies their English strings. Runtime tables (`50`/`C0`/`D0`) and numeric formatting (`60`) remain in WRAM and are preserved by the linker; native glyphs from those buffers continue through the old path.
+
+## Marker and cold-boot checks
+
+`tools/marker.py` builds `work/marker.gbc` by replacing all 1,875 event/call-referenced streams with unique two-character markers. Each marker is at most 16px wide (fits the narrowest 2-tile box) and is written through the general linker into 8 descriptor banks / 2,011 records; `work/marker_map.tsv` records the mapping.
+
+`python -X utf8 tools/general_qa.py` cold-boots a diagnostic ROM that fills a descriptor bank and renders a two-bank stream with control `{8000}` (verifying the English control table and bank switch), then cold-boots the marker ROM and checks the prologue page VRAM against the marker. `python -X utf8 tools/text.py` verifies the corpus decoder round-trip, and `--dump PATH` writes the decoded corpus as JSON.

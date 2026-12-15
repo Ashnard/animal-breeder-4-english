@@ -3,6 +3,7 @@ from hashlib import sha1
 import check_rom
 import vwf
 import species
+import general
 import json
 import bps
 from font import label, sign, encode, decode
@@ -73,6 +74,21 @@ def build():
     graphics(put,src)
     vwf.install(put,src,json.loads((ROOT/'intro.json').read_text(encoding='utf8')))
     species.install(put,src)
+    alloc=general.Allocator(src)
+    controls_path=ROOT/'controls.json'
+    if controls_path.exists():
+        controls={int(k,16):v for k,v in json.loads(controls_path.read_text(encoding='utf8')).items()}
+        code_len=len(vwf.program()[0])
+        base=(0x3cd0+code_len+0x0f)&~0x0f
+        general.install_control_tables(put,alloc,src,controls,base=base)
+        alloc.apply(data)
+    translations_path=ROOT/'translations.json'
+    if translations_path.exists():
+        import text as text_mod
+        streams={rec['off']:rec for rec in text_mod.extract(src)}
+        translations=json.loads(translations_path.read_text(encoding='utf8'))
+        general.install_translations(data,streams,translations,alloc)
+        alloc.apply(data)
     put(0x14e,((sum(data)-sum(data[0x14e:0x150]))&65535).to_bytes(2,'big'))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_bytes(data)

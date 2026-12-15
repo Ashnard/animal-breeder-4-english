@@ -5,19 +5,29 @@ import struct
 def word(x):
     return struct.pack('<H',x)
 
-def renderer():
-    # LR35902. BC = address in font bank, DE = destination in VRAM bank 1.
-    # Named relative branches keep the bytecode independent of its ROM0 location.
+def glyph_table():
+    """The shared 8-byte glyph records for every proportional character."""
+    return b''.join(map(glyph, COLUMNS))
+
+def program():
+    # LR35902. The old entry (2BFD) handles native, bank-FF and bank-7 species
+    # glyphs. The new stub at 2BDD also accepts general descriptor words in
+    # the form (descriptor_bank << 8) | slot, where slot is 0..255.
     code=bytearray()
     labels={}
-    jumps={}
+    fixes={}
     def emit(s): code.extend(bytes.fromhex(s))
     def mark(s): labels[s]=len(code)
     def jr(op,s):
         emit(op)
-        jumps[len(code)]=s
+        fixes[('jr',len(code))]=s
         emit('00')
-    emit('c1 78 fe 8e')          # IDs $400+ address species descriptors
+    def jp(op,s):
+        emit(op)
+        fixes[('jp',len(code))]=s
+        emit('00 00')
+    mark('old_entry')
+    emit('c1 78 fe 8e')          # IDs $400+ currently address species bank 7
     jr('38','normal')
     # Switch the active font bank without disturbing the caller saved by $2229.
     emit('d6 4e 47 3e 07 ea 35 c6 ea 00 20')
@@ -60,15 +70,48 @@ def renderer():
     emit('2a cd cc 1d 12 13 cd cc 1d 12 13 05') # store both planes in HBlank
     jr('20','write')
     emit('e8 0a c3 10 2c')       # balance stack, rejoin bank restore
-    for i,name in jumps.items():
-        code[i:i+1]=struct.pack('b',labels[name]-i-1)
-    return bytes(code)
+
+    # Entry for general descriptor banks. BC holds (bank<<8)|slot and DE is
+    # the VRAM destination. Each general bank contains 256 16-byte records at
+    # 4000..4FFF and a copy of glyph_table() at 7D00.
+    mark('general')
+    emit('78 ea 35 c6 ea 00 20 af ea 00 30') # select descriptor bank
+    emit('26 00 69 29 29 29 29')             # HL = slot * 16
+    emit('01 00 40 09 44 4d')                # BC = 4000 + HL
+    jp('c3','vwf')
+
+    # Replacement for the normal-character path at 2BDD.
+    mark('stub')
+    emit('f5 7a fe 10')          # preserve AF; check high byte >= 10
+    jr('38','old_path')
+    emit('f1')                   # pop AF
+    emit('d5 cd 90 2c c1')       # save word, compute VRAM destination, W->BC
+    emit('e5 cd 29 22')          # save stream pointer, push bank history
+    jp('c3','general')
+    mark('old_path')
+    emit('f1 e5 42 4b 1e 10 cd 43 1d')
+    emit('c3 e5 2b')             # resume original path at 2BE5
+
+    for (kind,pos),target in fixes.items():
+        delta=labels[target]-(pos+1 if kind=='jr' else pos+2)
+        if kind=='jr':
+            if not -128<=delta<=127: raise ValueError((target,delta))
+            code[pos]=delta&255
+        else:
+            code[pos:pos+2]=struct.pack('<H',0x3cd0+labels[target])
+    return bytes(code),labels
+
+def renderer():
+    return program()[0]
 
 def install(put,src,pages):
+    code,labels=program()
     put(0x2bfd,bytes.fromhex('c3 d0 3c'),bytes.fromhex('c1 2e 00'))
-    put(0x3cd0,renderer())
+    stub=0x3cd0+labels['stub']
+    put(0x2bdd,bytes([0xc3,stub&255,stub>>8]),bytes.fromhex('e5 42 4b'))
+    put(0x3cd0,code)
     glyphs={c:0x6200+8*i for i,c in enumerate(COLUMNS)}
-    put(0x3fe200,b''.join(map(glyph,glyphs)))
+    put(0x3fe200,glyph_table())
     records={}
     def line(s):
         if not s or width(s)>112: raise ValueError(f'{s!r}: {width(s)}px, limit 112')
