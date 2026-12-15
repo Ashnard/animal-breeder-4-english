@@ -53,7 +53,7 @@ Box layouts are 4-byte records written by `2812` into `C17A + index*4` and read 
 2. **Direct calls to `2845`** with immediate `A/BC/DE` setup: 126 `CALL 2845` sites exist; 55 immediate register setups point at valid streams. Other handlers load the pointer/bank from inline three-byte data.
 3. **Inline three-byte pointer+bank operands** anywhere in ROM whose target validates as a stream (used by data-driven handlers and tables). 14 streams are found only this way; some are coincidental matches in graphics data and are marked by having only a `triple` reference.
 
-The current corpus is 1,889 streams / 50,967 words across banks `0A,0C–0D,17,19,66` and `F4–FD`, including the F9 prologue, FA/FB menus and shop text, and FC encyclopedia entries. Overlapping padding/coincidental triple-only matches remain to be reviewed before batching. Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
+The current corpus is 1,889 streams / 50,967 words / 4,136 lines across banks `0A,0C–0D,17,19,66` and `F4–FD`, including the F9 prologue, FA/FB menus and shop text, and FC encyclopedia entries. The 90th percentile line is 14 glyphs, matching the opening box; the longest pre-`E000` run is 43 glyphs (relies on the engine's auto-wrap, e.g. `3EE45D`). Overlapping padding/coincidental triple-only matches remain to be reviewed before batching. Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
 
 ## Build/QA command
 
