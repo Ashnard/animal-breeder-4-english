@@ -1,0 +1,60 @@
+# Text encoding, streams and dialogue engine
+
+All ROM offsets are hexadecimal file offsets unless banked. The routines below are in bank 0.
+
+## Glyph table and encoding
+
+Text is a stream of little-endian 16-bit words. Glyph words index the 2bpp 8×8 font table at `FF:4E4A` (file `3FCE4A`), 16 bytes per code. A glyph code is `00`–`130`; other high bytes are controls. Streams are not guaranteed to begin at an even file offset (the CPU fetches unaligned 16-bit words), so do not reject odd starts.
+
+| Codes | Meaning |
+|---|---|
+| `00` | space |
+| `01`–`27` | punctuation/symbols: `、。・…？!￣＿ー／～（ ）［］「」＋－＝＜＞￥＄％＃＆＊☆` (some codes unused) |
+| `2A`–`33` | digits `0`–`9` |
+| `34`–`4D` | Latin `A`–`Z` |
+| `4E`–`67` | Latin `a`–`z` |
+| `68`–`B7` | hiragana, same order as katakana shifted by `50` (e.g. `69`=あ, `72`=か, `96`=は, `B7`=ん) |
+| `B8`–`107` | katakana (`B8`=ァ, `B9`=ア, `C2`=カ, `107`=ン); list in `tools/species.py` |
+| `108`–`112` | special glyphs (unused in extracted streams) |
+| `113`–`12B` | kanji: `113`=?, `114`=♡, `115`=王, `116`=何, `117`=科, `118`=!, `119`=型, `11A`=月, `11B`=国, `11C`=今, `11D`=才, `11E`=子, `11F`=週, `120`=女, `121`=小, `122`=上, `123`=人, `124`=太, `125`=株, `126`=大, `127`=男, `128`=中, `129`=日, `12A`=年, `12B`=力 |
+
+`tools/text.py` holds the Unicode map and escapes unmapped glyphs as `[XXXX]` and controls as `{XXXX}`. Its `check` command round-trips every extracted stream through `decode_words`/`encode_text`.
+
+## Stream controls
+
+The interpreter at `2845` takes `A`=clear flag, `BC`=stream pointer, `D`=box configuration index, `E`=ROM bank. It reads words in a loop at `28c3`–`28ed`:
+
+| High byte | Effect |
+|---|---|
+| `F0` | end of page; return from `2845` |
+| `E0` | line break / advance text cursor to next row |
+| `D0` | insert words from the runtime table at WRAM `D0BC`, indexed by `C1CE` until `F000` |
+| `C0` | insert words from the runtime table at WRAM `D00E` |
+| `70` | insert static `王女` (`29BE`) or `王子` (`29C4`), selected by `[D01C]` |
+| `40` | same static pair as `70`, with the selection reversed |
+| `80` | insert `女` (`2A50`) or `男` (`2A54`), selected by `[D01C]` |
+| `90` | insert `おじょうちゃん` (`2A9B`) or `ぼうず` (`2AAB`) |
+| `A0` | insert `わたし` (`2AF6`) or `ぼく` (`2AFE`) |
+| `B0` | insert `女王` (`2B47`) or `国王` (`2B4D`) |
+| `60` | format/insert a runtime numeric field (`C1D6`/`C1D7` → `C1D8`, routine `2D5A`) |
+| `50` | insert runtime words from `C1E4`, indexed by `C1CE` |
+
+The low byte of a control word is ignored by these branches except as a parameter where noted. `[D01C]` is a runtime flag (gender selection in the prologue) that chooses the alternate static strings.
+
+## Box configurations
+
+Box layouts are 4-byte records written by `2812` into `C17A + index*4` and read by `2825` into `C1CF`–`C1D2`: tile column, tile row, width in tiles, height in tiles. `2845` clears the box when `A` is nonzero and writes text tiles into VRAM bank 1 through `2C90`/`2C00`. Many call sites configure indices 4–8 directly (e.g. `31CA` sets `04`–`08` to `0B,10,03,01`, `0B,11,03,01`, `0E,10,02,01`, `0B,12,05,01`, `0B,13,03,01` before printing the five menu labels).
+
+## Stream references
+
+`tools/text.py` extracts references from three sources:
+
+1. **Event commands** (`opcode` `03` or `09`, usual 10-byte record): `op`, pointer word, bank, then six parameter bytes. Unrestricted scan gives 1,533 `03` and 332 `09` references.
+2. **Direct calls to `2845`** with immediate `A/BC/DE` setup: 126 `CALL 2845` sites exist; 55 immediate register setups point at valid streams. Other handlers load the pointer/bank from inline three-byte data.
+3. **Inline three-byte pointer+bank operands** anywhere in ROM whose target validates as a stream (used by data-driven handlers and tables). 14 streams are found only this way; some are coincidental matches in graphics data and are marked by having only a `triple` reference.
+
+The current corpus is 1,889 streams / 50,967 words across banks `0A,0C–0D,17,19,66` and `F4–FD`, including the F9 prologue, FA/FB menus and shop text, and FC encyclopedia entries. Overlapping padding/coincidental triple-only matches remain to be reviewed before batching. Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
+
+## Build/QA command
+
+`python -X utf8 tools/text.py` verifies the corpus decoder round-trip and prints counts. `--dump PATH` writes the decoded corpus as JSON.
