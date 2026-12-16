@@ -249,33 +249,70 @@ def animal_border_tiles(src):
     return decode_tile(src[animal_tile_offset(0x38):animal_tile_offset(0x38) + 16])
 
 
+def layout_map_addr(layout, row, col):
+    if layout == 0:
+        base = 0x5d8e1 + row * 20 if row <= 6 else 0x5da4b + (row - 7) * 20
+    else:
+        base = 0x5dcf5 + row * 20
+    return base + col
+
+
+def layout_attr_addr(layout, row, col):
+    if layout == 0:
+        base = 0x5d855 + row * 20 if row <= 6 else 0x5d96f + (row - 7) * 20
+    else:
+        base = 0x5db8d + row * 20
+    return base + col
+
+
 def patch_animal(put, src):
     edge = animal_border_tiles(src)      # pink background with white value box edge
     header_bg_tile = decode_tile(src[animal_tile_offset(0x7e):animal_tile_offset(0x7e) + 16])
+    title_bg_tile = decode_tile(src[animal_tile_offset(0x3e):animal_tile_offset(0x3e) + 16])
 
-    # Map cells that need a new tile ID.
-    new_id = iter(list(range(0x72, 0x79)) +
-                  [0x65, 0x66, 0x67, 0x68, 0x6b, 0x6d, 0x6e, 0x6f,
-                   0x48, 0x49, 0x4a, 0x4b, 0x4d, 0x05, 0x06, 0x07, 0x08] +
-                  [0x09, 0x0e, 0x0f])
+    # Read the two animal screens from the original Japanese source:
+    # layout 0 = status page, layout 1 = profile/second data page.
+    l1 = []
+    for r in range(18):
+        base = 0x5d8e1 + r * 20 if r <= 6 else 0x5da4b + (r - 7) * 20
+        l1.append(list(src[base:base + 20]))
+    l2 = [list(src[0x5dcf5 + r * 20:0x5dcf5 + (r + 1) * 20]) for r in range(18)]
+    original_maps = [l1, l2]
 
-    def write_strip(buf, tids, x0=0):
-        tiles = slice_tiles(buf, x0, len(tids))
-        for tid, tile in zip(tids, tiles):
-            put(animal_tile_offset(tid), tile)
+    # Blank cells/right caps are remapped to existing shared background tiles
+    # so no other screen sees changed patterns.
+    fixed = {
+        # layout 0: header backgrounds around the smaller Stats title
+        (0, 7, 1): 0x01, (0, 7, 5): 0x01,
+        (0, 8, 1): 0x7e, (0, 8, 5): 0x7e,
+        # layout 0: right yellow strip caps where labels use only three cells
+        (0, 10, 4): 0x63,
+        (0, 12, 4): 0x57, (0, 13, 4): 0x57, (0, 14, 4): 0x57,
+        # prompts: blank padding cells are plain pink background tile $01
+        (0, 17, 6): 0x01, (0, 17, 7): 0x01, (0, 17, 12): 0x01, (0, 17, 13): 0x01,
+        (1, 17, 6): 0x01, (1, 17, 7): 0x01, (1, 17, 12): 0x01, (1, 17, 13): 0x01,
+        # layout 1: unused title cells show the normal top border tile
+        (1, 4, 14): 0x3e, (1, 12, 17): 0x3e,
+    }
 
-    # Top info-box labels.  Pink background index 1, purple ink index 3.
-    # 4-cell rows keep the shared white value-box edge in column 9.
-    def top4(s, x_off=None, y_pos=None):
+    groups = []  # (list of (layout,row,col), list of 16-byte encoded tiles)
+
+    def add_group(cells, tiles):
+        assert len(cells) == len(tiles)
+        groups.append((list(cells), list(tiles)))
+
+    def write_strip(cells, buf, x0=0):
+        add_group(cells, slice_tiles(buf, x0, len(cells)))
+
+    # Top info-box labels. Pink background index 1, purple ink index 3.
+    def top4(s):
         tw, th, _ = text_bitmap(s)
         buf = canvas(32, 8, 1)
         for yy in range(8):
             for x in range(24, 32):
                 buf[yy][x] = edge[yy][x - 24]
-        if y_pos is None:
-            y_pos = 0 if th >= 7 else 1
-        if x_off is None:
-            x_off = (30 - tw) // 2
+        y_pos = 0 if th >= 7 else 1
+        x_off = (30 - tw) // 2
         place_text(buf, s, x_off, y_pos, 3)
         return buf
 
@@ -284,44 +321,32 @@ def patch_animal(put, src):
         centered_text(buf, s, 0, 24, 3)
         return buf
 
-    # Row 1: Species needs the fourth cell, so remap col 9 to a fresh tile.
-    buf = top4('Species')
-    write_strip(buf, (0x21, 0x22, 0x23, 0x70))
-    put(animal_tile_addr(1, 9), bytes([0x70]))
-
-    # Rows 2..6.  Row 3 originally uses tile $30, which is loaded from a
-    # separate shared block, so remap that label to dedicated tile slots.
-    for row, tids, s, kind in [
-        (2, (0x34, 0x35, 0x31), 'Name', 3),
-        (3, None, 'Age', 3),
-        (4, (0x0a, 0x0b, 0x0c, 0x0d), 'Growth', 4),
-        (5, (0x37, 0x32, 0x33), 'Size', 3),
-        (6, (0x24, 0x25, 0x26, 0x27), 'Status', 4),
+    for row, cells, buf in [
+        (1, [(0, 1, c) for c in range(6, 10)], top4('Species')),
+        (2, [(0, 2, c) for c in range(6, 9)], top3('Name')),
+        (3, [(0, 3, c) for c in range(6, 9)], top3('Age')),
+        (4, [(0, 4, c) for c in range(6, 10)], top4('Growth')),
+        (5, [(0, 5, c) for c in range(6, 9)], top3('Size')),
+        (6, [(0, 6, c) for c in range(6, 10)], top4('Status')),
     ]:
-        if row == 3:
-            tids = tuple(next(new_id) for _ in range(3))
-            for c, tid in enumerate(tids):
-                put(animal_tile_addr(row, 6 + c), bytes([tid]))
-        if kind == 4:
-            buf = top4(s)
-        else:
-            buf = top3(s)
-        write_strip(buf, tids)
+        write_strip(cells, buf)
 
     # Age unit glyphs: 才 -> yr, ヶ月 -> mo, 週 -> w (white bg 0, ink 3).
+    # These four tile IDs are local to layout 0 and are rewritten in place.
     def unit_tile(tids, s, width, x=None, y=1):
         buf = canvas(width, 8, 0)
         tw, th, _ = text_bitmap(s)
         if x is None:
             x = (width - tw) // 2
         place_text(buf, s, x, y, 3)
-        write_strip(buf, tids)
+        for tid, tile in zip(tids, slice_tiles(buf, 0, len(tids))):
+            put(animal_tile_offset(tid), tile)
     unit_tile((0x28,), 'yr', 8, x=0, y=1)
     unit_tile((0x29, 0x2a), 'mo', 16, y=2)
     unit_tile((0x2b,), 'w', 8, y=2)
 
-    # Header "Stats" spanning two tile rows (pink above, green border below).
-    title_fill = text_bitmap('Stats', 16)
+    # Header "Stats" spans two tile rows but fits inside columns 2..4.
+    title_fill = text_bitmap('Stats', 13)
     ow, oh, om = outline_mask(title_fill)
     comp = canvas(40, 16, 1)
     for y in range(8):
@@ -334,28 +359,12 @@ def patch_animal(put, src):
             if om[y][x]:
                 comp[ty + y][tx + x] = 3
     draw_mask(comp, tx + 1, ty + 1, title_fill, 0)
-    # Row 7 cells 1..5 and row 8 cells 1..5.  Cells 1 and 5 originally
-    # shared tile $69/$79; give cell 5 its own slots because the title
-    # crosses both cells.
-    top_tiles = slice_tiles(comp, 0, 5)
-    bot_tiles = slice_tiles([[comp[y + 8][x] for x in range(40)] for y in range(8)], 0, 5)
-    put(animal_tile_offset(0x69), top_tiles[0])
-    put(animal_tile_offset(0x6a), top_tiles[1])
-    put(animal_tile_offset(0x71), top_tiles[2])  # was shared blank tile $01
-    put(animal_tile_offset(0x6c), top_tiles[3])
-    put(animal_tile_offset(0x3a), top_tiles[4])  # was same tile ID as col 1
-    put(animal_tile_offset(0x79), bot_tiles[0])
-    put(animal_tile_offset(0x7a), bot_tiles[1])
-    put(animal_tile_offset(0x7b), bot_tiles[2])
-    put(animal_tile_offset(0x7c), bot_tiles[3])
-    put(animal_tile_offset(0x3b), bot_tiles[4])
-    put(animal_tile_addr(7, 3), bytes([0x71]))
-    put(animal_attr_addr(7, 3), bytes([0x06]))
-    put(animal_tile_addr(7, 5), bytes([0x3a]))
-    put(animal_tile_addr(8, 5), bytes([0x3b]))
+    botbuf = [[comp[y + 8][x] for x in range(40)] for y in range(8)]
+    write_strip([(0, 7, c) for c in range(2, 5)], comp, x0=8)
+    write_strip([(0, 8, c) for c in range(2, 5)], botbuf, x0=8)
 
-    # Stat labels in the yellow strips.  Build the clean strip background,
-    # then draw each label into a dedicated 4-tile row.
+    # Stat labels. Four-cell rows use the full yellow strip with right border;
+    # three-cell rows leave the original right-cap background tile in column 4.
     def stat_bg(row):
         buf = canvas(32, 8, 0)
         if row in (9, 10):
@@ -382,30 +391,92 @@ def patch_animal(put, src):
                         buf[y][x] = 3
         return buf
 
-    stat_rows = [
-        (9, 'Stamina', 10, 29),
-        (10, 'Heart', 10, 29),
-        (12, 'Looks', 8, 31),
-        (13, 'Speed', 8, 31),
-        (14, 'Power', 8, 31),
-        (15, 'Smarts', 8, 31),
-    ]
-    for row, s, box_x, box_w in stat_rows:
-        tids = [next(new_id) for _ in range(4)]
-        buf = stat_bg(row)
+    # (row, text, n_cells, box_x, box_w, y)
+    for row, s, n, box_x, box_w, y in [
+        (9, 'Stamina', 4, 10, 29, 1),
+        (10, 'Heart', 3, 10, 22, 1),
+        (12, 'Looks', 3, 8, 24, 1),
+        (13, 'Speed', 3, 8, 24, 0),
+        (14, 'Power', 3, 8, 24, 1),
+        (15, 'Smarts', 4, 8, 31, 1),
+    ]:
+        full = stat_bg(row)
+        buf = full if n == 4 else [r[:24] for r in full]
         tw, th, _ = text_bitmap(s)
         x = box_x + (box_w - tw) // 2 - 8
-        y = 0 if th >= 8 else 1
         place_text(buf, s, x, y, 3)
-        for c, tid in enumerate(tids):
-            put(animal_tile_addr(row, 1 + c), bytes([tid]))
-            px = [[buf[yy][c * 8 + xx] for xx in range(8)] for yy in range(8)]
-            put(animal_tile_offset(tid), encode_tile(px))
+        write_strip([(0, row, c) for c in range(1, 1 + n)], buf)
 
-    # Bottom prompt strip: pink background index 1, ink index 3.
-    buf = canvas(64, 8, 1)
-    centered_text(buf, 'A: Trait', 0, 64, 3, y=1)
-    write_strip(buf, tuple(range(0x40, 0x48)))
+    # Bottom prompt strips (pink background index 1, purple ink index 3).
+    # The text is centered in the 8-cell strip; only the four cells it
+    # actually touches are remapped.
+    def prompt_buf(text):
+        buf = canvas(32, 8, 1)
+        tw, th, _ = text_bitmap(text)
+        local_x = (64 - tw) // 2 - 16
+        place_text(buf, text, local_x, 1, 3)
+        return buf
+
+    write_strip([(0, 17, c) for c in range(8, 12)], prompt_buf('A: Trait'))
+    write_strip([(1, 17, c) for c in range(8, 12)], prompt_buf('A: Stats'))
+
+    # Layout 1 (profile page): Money label in white/red, titles in purple/white.
+    buf = canvas(32, 8, 0)
+    place_text(buf, 'Money', 0, 0, 2)
+    write_strip([(1, 2, c) for c in range(8, 12)], buf)
+
+    def title_strip(label, cells):
+        n = len(cells)
+        buf = canvas(n * 8, 8, 0)
+        for y in range(8):
+            for x in range(n * 8):
+                buf[y][x] = title_bg_tile[y][x % 8]
+        mask = text_bitmap(label)
+        ow, oh, om = outline_mask(mask)
+        assert ow <= n * 8 and oh <= 8, (label, ow, oh)
+        for y in range(oh):
+            for x in range(ow):
+                if om[y][x]:
+                    buf[y][x] = 3
+        draw_mask(buf, 1, 1, mask, 0)
+        return buf
+
+    write_strip([(1, 4, c) for c in range(11, 14)], title_strip('Trait', range(3)))
+    write_strip([(1, 7, c) for c in range(1, 5)], title_strip('Nature', range(4)))
+    write_strip([(1, 12, c) for c in range(11, 17)], title_strip('Cute Points', range(6)))
+
+    # Compute target cells and allocate tile IDs that are unused by every
+    # non-target cell in both animal layouts.
+    target_cells = set()
+    for cells, _ in groups:
+        for cell in cells:
+            assert cell not in target_cells, cell
+            target_cells.add(cell)
+    assert not (target_cells & set(fixed)), target_cells & set(fixed)
+    non_target_used = set()
+    for li in range(2):
+        for r in range(18):
+            for c in range(20):
+                cell = (li, r, c)
+                if cell in target_cells:
+                    continue
+                non_target_used.add(fixed.get(cell, original_maps[li][r][c]))
+    pool = [tid for tid in range(0x05, 0x80)
+            if tid not in (0x30, 0x39, 0x63) and tid not in non_target_used]
+    need = sum(len(cells) for cells, _ in groups)
+    assert len(pool) >= need, (len(pool), need)
+    it = iter(pool)
+    map_updates = dict(fixed)
+    for cells, tiles in groups:
+        for cell, tile in zip(cells, tiles):
+            tid = next(it)
+            map_updates[cell] = tid
+            put(animal_tile_offset(tid), tile)
+    for (li, r, c), tid in map_updates.items():
+        put(layout_map_addr(li, r, c), bytes([tid]))
+    # Layout 0 originally used palette 4 for the long vowel blank in the
+    # shared header; its title strip now uses the normal palette 6.
+    put(layout_attr_addr(0, 7, 3), bytes([0x06]))
 
 
 # ---------------------------------------------------------------------------

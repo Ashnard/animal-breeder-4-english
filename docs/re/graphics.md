@@ -23,12 +23,13 @@ These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the
 | Gameplay HUD | `Stam.` (体力), `Heart` (ハート), calendar `M`/`W` (月/週) | Bank 3 UI block `E379` (tile `$0F`/`$10`) and bank 1 OAM sprites at `FC0E`/`FE0E` |
 | Bottom bar | `Name`, `Growth`, `Status` (なまえ/せいちょう/じょうたい) | Bank 3 UI block `E379` (`$11-$15`, `$20-$25`) |
 | SELECT prompt | `SELECT: Info` (SELECTでヘルプ) | Bank 1 strip `$14-$1A`, all three ROM copies (`E760`, `36A2F`, `3C0A4`/`3C1D4`) |
-| Animal status sheet | `Species`, `Name`, `Age`, `Growth`, `Size`, `Status`, `yr`/`mo`/`w`, `Stats`, `Stamina`, `Heart`, `Looks`, `Speed`, `Power`, `Smarts`, `A: Trait` | Bank 17 tile block `5CFCE`/`5D28E`/`5D31E`/`5D5BE`; map/attr table at `5D8E1`/`5D96F`/`5DA4B`; unused slots now hold dedicated 4-tile strips |
+| Animal status sheet (page 1) | `Species`, `Name`, `Age`, `Growth`, `Size`, `Status`, `yr`/`mo`/`w`, `Stats`, `Stamina`, `Heart`, `Looks`, `Speed`, `Power`, `Smarts`, `A: Trait` | Bank 17 tile block `5CFCE`/`5D28E`/`5D31E`/`5D5BE`; status map/attr `5D8E1`/`5D855`/`5D96F`/`5DA4B` |
+| Animal profile sheet (page 2, A button) | `Money`, `Trait`, `Nature`, `Cute Points`, `A: Stats` | Bank 17 map/attr `5DCF5`/`5DB8D`; labels share the same tile block as page 1 |
 | Save screen | `Save`, slot `M`/`W` (月/週) | Bank 16 block `587EA` (title `$0C-$0F`, `$1C-$1F`; slots `$11`, `$21`); clean background reuses alternating tiles `$0A/$0B` and `$1A/$1B` |
 | Ranking screen | two-line `BREEDER`/`RANKING` title, `Level`, `Animals`, `Pets` | Bank 15 block `546E4` title `$36-$3F`/`$46-$4F`; attr map `54FA4`; bank 1 label tiles `54F08` |
 | Guide counter | `Left ... Pets` (あと … ひき) | Bank 13 glyph tiles `3408B4-$3408E4`; the dynamic count tiles are untouched |
 
-The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to unused slots (animal status sheet map updates). Remaining graphics/text gaps: the town-map sign labels (not reached from the current save route), and the guide/town description strings stored at `FC:0000-046A` are text-engine streams outside the current extracted corpus, not tile-drawn labels.
+The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to slots free across both animal data pages (the two pages share bank 17 tile data, so new IDs are allocated only after accounting for both tilemaps). Remaining graphics/text gaps: the town-map sign labels (not reached from the current save route), and the guide/town description strings stored at `FC:0000-046A` are text-engine streams outside the current extracted corpus, not tile-drawn labels.
 
 ## Keyboard
 
