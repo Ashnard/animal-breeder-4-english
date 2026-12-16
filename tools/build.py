@@ -4,6 +4,7 @@ import check_rom
 import vwf
 import species
 import general
+import graphics_labels
 import json
 import bps
 from font import label, sign, encode, decode
@@ -75,6 +76,7 @@ def build():
         spans.append((o,end))
         data[o:end]=b
     graphics(put,src)
+    graphics_labels.install(put,src)
     vwf.install(put,src,json.loads((ROOT/'intro.json').read_text(encoding='utf8')))
     species.install(put,src)
     alloc=general.Allocator(src)

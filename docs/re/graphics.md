@@ -14,19 +14,21 @@ All ROM offsets are hexadecimal file offsets unless banked. The game is CGB-only
 
 The 128 species names use little-endian pointers at file offset 5C858 (17:4858). Their 16-bit kana strings occupy 17:49D8–4F7A and end with F000. tools/species.py records them in species.tsv and moves the English strings, tile records and glyphs to bank 17 at 5E100, 404A and 7000. The renderer hook treats IDs from 0400 as species descriptors, switches the active font bank to 7 and draws each eight-pixel chunk. Names wider than 64 pixels use three-column cuts from the NARROW table; all 128 labels fit one eight-tile field.
 
-## Tile-drawn gameplay UI (remaining Japanese)
+## Tile-drawn gameplay UI
 
-These labels are drawn as pre-rendered tiles/maps rather than through the `2845` text engine, so `tools/text.py` and `translations.json` do not touch them. VRAM tile patterns match raw ROM in bank 66 (around 19A800) and bank FE (around 3F9C56).
+These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the `2845` text engine, so `tools/text.py` and `translations.json` do not touch them. `tools/graphics_labels.py` redraws them during the build with `fonts/RetroSans.ttf` at size 12 (96/255 coverage threshold). RetroSans was chosen from the supplied fonts because its pixel-grid mixed-case glyphs stay crisp at 1x, match the narrow height/width limits of the 8×8 tile strips, and remain legible next to the existing VWF English font.
 
-| Screen | Still-Japanese elements |
-|---|---|
-| Gameplay HUD | `体力` (Stamina), `ハート` (Heart), calendar `月`/`週` |
-| Animal status sheet | `しゅぞく`, `なまえ`, `ねんれい`, `せいちょう`, `おおきさ`, `じょうたい`, `ステータス`, `体力`, `ハート`, `ようし`, `すばやさ`, `ちから`, `かしこさ`, `Aボタンでとくせい` |
-| Bottom bar | `なまえ`, `せいちょう`, `じょうたい`, `SELECTでヘルプ` |
-| Save screen | `セーブ`, save-slot `月`/`週` labels |
-| Town map | `ぼくじょう` (Ranch) and other map sign labels |
+| Screen | Replaced elements | ROM tile/layout patched |
+|---|---|---|
+| Gameplay HUD | `Stam.` (体力), `Heart` (ハート), calendar `M`/`W` (月/週) | Bank 3 UI block `E379` (tile `$0F`/`$10`) and bank 1 OAM sprites at `FC0E`/`FE0E` |
+| Bottom bar | `Name`, `Growth`, `Status` (なまえ/せいちょう/じょうたい) | Bank 3 UI block `E379` (`$11-$15`, `$20-$25`) |
+| SELECT prompt | `SELECT: Info` (SELECTでヘルプ) | Bank 1 strip `$14-$1A`, all three ROM copies (`E760`, `36A2F`, `3C0A4`/`3C1D4`) |
+| Animal status sheet | `Species`, `Name`, `Age`, `Growth`, `Size`, `Status`, `yr`/`mo`/`w`, `Stats`, `Stamina`, `Heart`, `Looks`, `Speed`, `Power`, `Smarts`, `A: Trait` | Bank 17 tile block `5CFCE`/`5D28E`/`5D31E`/`5D5BE`; map/attr table at `5D8E1`/`5D96F`/`5DA4B`; unused slots now hold dedicated 4-tile strips |
+| Save screen | `Save`, slot `M`/`W` (月/週) | Bank 16 block `587EA` (title `$0C-$0F`, `$1C-$1F`; slots `$11`, `$21`); clean background reuses alternating tiles `$0A/$0B` and `$1A/$1B` |
+| Ranking screen | two-line `BREEDER`/`RANKING` title, `Level`, `Animals`, `Pets` | Bank 15 block `546E4` title `$36-$3F`/`$46-$4F`; attr map `54FA4`; bank 1 label tiles `54F08` |
+| Guide counter | `Left ... Pets` (あと … ひき) | Bank 13 glyph tiles `3408B4-$3408E4`; the dynamic count tiles are untouched |
 
-These are the next graphics-text pass; the associated text streams and values (species, animal name, growth/condition, stats, menu labels) are already English.
+The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to unused slots (animal status sheet map updates). Remaining graphics/text gaps: the town-map sign labels (not reached from the current save route), and the guide/town description strings stored at `FC:0000-046A` are text-engine streams outside the current extracted corpus, not tile-drawn labels.
 
 ## Keyboard
 
