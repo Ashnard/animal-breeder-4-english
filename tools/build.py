@@ -16,6 +16,9 @@ SIGN=0x3f8c98
 def graphics(put,src):
     for y,row in enumerate(sign(src[SIGN:SIGN+1536],['New Game','Continue','Link'])):
         put(SIGN+y*256,row)
+    # Widen two one-line menu boxes from 2 to 3 tiles for "Meat" and "Save".
+    put(0x31f6,b'\x03',b'\x02')  # food menu box 6
+    put(0x34e8,b'\x03',b'\x02')  # main menu box 7
 
     # Both bank $0B initializers run with LCD off. Load a 16x3 sheet, select
     # layout 2, redraw keyboard AND buttons, and replay the displaced call.

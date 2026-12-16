@@ -4,6 +4,49 @@ import collections, json, re, sys
 from font import COLUMNS, width
 from text import ROM, extract
 
+_streams = None
+_controls = None
+
+def stream_map():
+    global _streams
+    if _streams is None:
+        _streams = {f'{r["off"]:06x}': r for r in extract(ROM.read_bytes())}
+    return _streams
+
+def control_widths():
+    global _controls
+    if _controls is None:
+        controls = json.loads((ROOT / 'controls.json').read_text(encoding='utf8'))
+        widths = {}
+        for hi, keys in {0x70: ('29c4', '29be'), 0x40: ('29be', '29c4'),
+                         0x80: ('2a50', '2a54'), 0x90: ('2a9b', '2aab'),
+                         0xA0: ('2af6', '2afe'), 0xB0: ('2b47', '2b4d')}.items():
+            widths[hi] = max((width(controls[k]) + 7) // 8 for k in keys)
+        for hi in (0x50, 0xC0, 0xD0):
+            widths[hi] = 6
+        _controls = widths
+    return _controls
+
+def line_cells(s):
+    widths = control_widths()
+    total = 0
+    pos = 0
+    for m in CONTROL.finditer(s):
+        seg = s[pos:m.start()]
+        if seg:
+            total += (width(seg) + 7) // 8
+        w = int(m.group(1), 16)
+        if w != 0xE000:
+            total += widths.get(w >> 8, 2)
+        pos = m.end()
+    seg = s[pos:]
+    if seg:
+        total += (width(seg) + 7) // 8
+    return total
+
+def event_line_cells(en):
+    return [line_cells(x) for x in en.split('{E000}')]
+
 ROOT = Path(__file__).resolve().parents[1]
 TL = ROOT / 'work/tl'
 TOKEN = re.compile(r'\{[0-9A-Fa-f]{4}\}|\[[0-9A-Fa-f]{4\}\]')
@@ -119,6 +162,11 @@ def check_batch(name, quiet=False):
         seg = en[pos:]
         if seg and width(seg) > 112:
             raise ValueError(f'{name}: {idhex}: line segment {seg!r} is {width(seg)}px > 112px')
+        rec = stream_map().get(idhex)
+        if rec and any(ref['kind'] in ('event03', 'event09') for ref in rec['refs']):
+            cells = event_line_cells(en)
+            if len(cells) > 3 or max(cells) > 14:
+                raise ValueError(f'{name}: {idhex}: event box 14x3 overflow: {cells} in {en!r}')
     if not quiet:
         print(f'PASS {name}: {len(got)} streams')
 

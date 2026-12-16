@@ -14,6 +14,20 @@ All ROM offsets are hexadecimal file offsets unless banked. The game is CGB-only
 
 The 128 species names use little-endian pointers at file offset 5C858 (17:4858). Their 16-bit kana strings occupy 17:49D8–4F7A and end with F000. tools/species.py records them in species.tsv and moves the English strings, tile records and glyphs to bank 17 at 5E100, 404A and 7000. The renderer hook treats IDs from 0400 as species descriptors, switches the active font bank to 7 and draws each eight-pixel chunk. Names wider than 64 pixels use three-column cuts from the NARROW table; all 128 labels fit one eight-tile field.
 
+## Tile-drawn gameplay UI (remaining Japanese)
+
+These labels are drawn as pre-rendered tiles/maps rather than through the `2845` text engine, so `tools/text.py` and `translations.json` do not touch them. VRAM tile patterns match raw ROM in bank 66 (around 19A800) and bank FE (around 3F9C56).
+
+| Screen | Still-Japanese elements |
+|---|---|
+| Gameplay HUD | `体力` (Stamina), `ハート` (Heart), calendar `月`/`週` |
+| Animal status sheet | `しゅぞく`, `なまえ`, `ねんれい`, `せいちょう`, `おおきさ`, `じょうたい`, `ステータス`, `体力`, `ハート`, `ようし`, `すばやさ`, `ちから`, `かしこさ`, `Aボタンでとくせい` |
+| Bottom bar | `なまえ`, `せいちょう`, `じょうたい`, `SELECTでヘルプ` |
+| Save screen | `セーブ`, save-slot `月`/`週` labels |
+| Town map | `ぼくじょう` (Ranch) and other map sign labels |
+
+These are the next graphics-text pass; the associated text streams and values (species, animal name, growth/condition, stats, menu labels) are already English.
+
 ## Keyboard
 
 The initializers at 0B:4000 and 0B:4090 call 0B:6570 while the LCD is off. It loads a 16×3 tile sheet at 0B:6600 via 25D8, sets C232 to 2, calls 47EB to redraw the grid and mode buttons and tail-calls the displaced 1EC4. Both subsequent zero stores are disabled. Handler 4847 indexes the table at 4871. Layout 2 points to 4987, with 17 two-byte cells per row. C220 holds the six-character buffer. Latin A and B are 0034 and 0035. Keep VBK 1 tiles 70–7E clear for live text.
