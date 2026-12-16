@@ -49,11 +49,11 @@ Box layouts are 4-byte records written by `2812` into `C17A + index*4` and read 
 
 `tools/text.py` extracts references from three sources:
 
-1. **Event commands** (`opcode` `03` or `09`, usual 10-byte record): `op`, pointer word, bank, then six parameter bytes. Unrestricted scan gives 1,533 `03` and 332 `09` references.
+1. **Event commands** (`opcode` `03` or `09`, ten-byte record with zero first parameter byte): `op`, pointer word, bank, then six parameter bytes. Gives 1,529 `03` and 330 `09` references.
 2. **Direct calls to `2845`** with immediate `A/BC/DE` setup: 126 `CALL 2845` sites exist; 55 immediate register setups point at valid streams. Other handlers load the pointer/bank from inline three-byte data.
-3. **Inline three-byte pointer+bank operands** anywhere in ROM whose target validates as a stream (used by data-driven handlers and tables). 14 streams are found only this way; some are coincidental matches in graphics data and are marked by having only a `triple` reference.
+3. **Same-bank two-byte pointer tables** (item descriptions, status labels, job names, disease names, etc.). Hits are accepted only inside runs of three or more consecutive two-byte pointers; 87 `ptr16` references are used. Pointers are patched in place and their streams are relocated within the same bank.
 
-The current corpus is 1,889 streams / 50,967 words / 4,136 lines across banks `0A,0C–0D,17,19,66` and `F4–FD`, including the F9 prologue, FA/FB menus and shop text, and FC encyclopedia entries. The 90th percentile line is 14 glyphs, matching the opening box; the longest pre-`E000` run is 43 glyphs (relies on the engine's auto-wrap, e.g. `3EE45D`). Overlapping padding/coincidental triple-only matches remain to be reviewed before batching. Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
+The current corpus is 1,957 streams / 51,557 words across banks `01,0A,0C–0D,15,17,19,1B,F4–FD`, including the F9 prologue, FA/FB menus and shop text, FC encyclopedia entries, and the bank-0A/17/FD item/status/job tables. The 90th percentile line is 14 glyphs, matching the opening box; the longest pre-`E000` run is 43 glyphs (relies on the engine's auto-wrap, e.g. `3EE45D`). Text drawn as tiles rather than through `2845` (menus, status screens, title graphics) belongs in the graphics survey.
 
 ## General proportional renderer and linker
 
@@ -70,6 +70,6 @@ Static control tables (`70/40/80/90/A0/B0`) are relocated by `install_control_ta
 
 ## Marker and cold-boot checks
 
-`tools/marker.py` builds `work/marker.gbc` by replacing all 1,875 event/call-referenced streams with unique two-character markers. Each marker is at most 16px wide (fits the narrowest 2-tile box) and is written through the general linker into 8 descriptor banks / 2,011 records; `work/marker_map.tsv` records the mapping.
+`tools/marker.py` builds `work/marker.gbc` by replacing all 1,870 event/call-referenced streams with unique two-character markers (same-bank `ptr16` streams are skipped). Each marker is at most 16px wide (fits the narrowest 2-tile box) and is written through the general linker into 8 descriptor banks / 2,006 records; `work/marker_map.tsv` records the mapping.
 
 `python -X utf8 tools/general_qa.py` cold-boots a diagnostic ROM that fills a descriptor bank and renders a two-bank stream with control `{8000}` (verifying the English control table and bank switch), then cold-boots the marker ROM and checks the prologue page VRAM against the marker. `python -X utf8 tools/text.py` verifies the corpus decoder round-trip, and `--dump PATH` writes the decoded corpus as JSON.

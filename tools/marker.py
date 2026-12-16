@@ -25,7 +25,7 @@ def make_marker(rebuild=True):
     alloc = Allocator(bytes(data))
     rows = []
     for idx, rec in enumerate(streams):
-        if not stream_ref_sites(rec):
+        if not stream_ref_sites(rec) or any(ref['kind'] == 'ptr16' for ref in rec['refs']):
             continue
         code = marker_code(idx)
         if width(code) > MARKER_WIDTH:

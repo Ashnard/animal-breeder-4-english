@@ -5,36 +5,11 @@ from font import width, glyph, encode, COLUMNS
 from build import build, OUT, SOURCE, ROOT
 from boot import session
 from qa import PLAYER, expected
-from general import Allocator, encode_stream
+from general import Allocator, encode_stream, chunk_tiles
 from marker import make_marker
 from text import extract
 
 ROUTE = ','.join(PLAYER.split(',')[:14])  # stop on the first prologue page
-
-
-def chunk_tiles(s):
-    if not s:
-        return b''
-    if any(c not in COLUMNS for c in s):
-        raise ValueError(s)
-    starts = []
-    x = 0
-    for c in s:
-        starts.append((x, c))
-        x += glyph(c)[0]
-    out = bytearray()
-    for left in range(0, width(s), 8):
-        rows = [[0] * 8 for _ in range(8)]
-        for i, c in starts:
-            if i < left + 8 and i + glyph(c)[0] > left:
-                advance, *bits = glyph(c)
-                for y, b in enumerate(bits, 1):
-                    for k in range(advance - 1):
-                        px = i + k - left
-                        if 0 <= px < 8 and b & (128 >> k):
-                            rows[y][px] = 3
-        out += encode([v for row in rows for v in row])
-    return bytes(out)
 
 
 def make_general_test():

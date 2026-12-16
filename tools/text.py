@@ -118,9 +118,11 @@ def extract(rom):
         return True
 
     # Ten-byte event commands: opcode 03/09, pointer, bank, then six parameters.
+    # Real commands always have a zero first parameter byte; requiring it
+    # rejects accidental 03/09 opcodes inside compressed graphics/data.
     for i in range(len(rom) - 10):
         op = rom[i]
-        if op not in (3, 9):
+        if op not in (3, 9) or rom[i + 4] != 0:
             continue
         addr = rom[i + 1] | (rom[i + 2] << 8)
         bank = rom[i + 3]
@@ -144,21 +146,61 @@ def extract(rom):
             add(off, 'call', i, box=box, clear=m.group(1)[0])
         i += 1
 
-    # Inline three-byte pointer+bank operands not covered by event records/calls.
-    def run_start(off):
-        if off < 2:
-            return True
-        prev = struct.unpack_from('<H', rom, off - 2)[0]
-        return prev == PAGE_END or not valid_word(prev)
+    # Same-bank two-byte pointer tables (item descriptions, status labels,
+    # job names, etc.). Require a run of at least three pointer entries to
+    # avoid accidental 16-bit values inside code or graphics.
+    base_intervals = collections.defaultdict(list)
+    for rec in list(streams.values()):
+        base_intervals[rec['bank']].append((rec['off'], rec['off'] + 2 * len(rec['words'])))
 
-    for i in range(len(rom) - 3):
-        addr = rom[i] | (rom[i + 1] << 8)
-        bank = rom[i + 2]
-        if bank == 0 or not (0x4000 <= addr <= 0x7FFF):
+    def in_stream(off):
+        bank = off // 0x4000
+        return any(a <= off < z for a, z in base_intervals.get(bank, ()))
+
+    def valid_ptr(at):
+        if at < 0 or at + 2 > len(rom):
+            return None
+        bank = at // 0x4000
+        if bank == 0:
+            return None
+        ptr = rom[at] | (rom[at + 1] << 8)
+        if not (0x4000 <= ptr <= 0x7FFF):
+            return None
+        off = bank * 0x4000 + (ptr - 0x4000)
+        if 0x5C9D8 <= off < 0x5CF7A:  # species names handled by species.py
+            return None
+        if off in streams or in_stream(off):
+            return None
+        words = read_text(rom, off)
+        if not words or nonblank(words) < 2 or len(words) > 120:
+            return None
+        if words[0] in (0, 0x0D):
+            return None
+        if off >= 2:
+            prev = struct.unpack_from('<H', rom, off - 2)[0]
+            if prev != PAGE_END and valid_word(prev):
+                return None
+        return off
+
+    hits = {}
+    for at in range(len(rom) - 2):
+        off = valid_ptr(at)
+        if off is not None:
+            hits[at] = off
+    seen = set()
+    for at in sorted(hits):
+        if at in seen:
             continue
-        off = bank * 0x4000 + (addr - 0x4000)
-        if run_start(off):
-            add(off, 'triple', i)
+        run = [at]
+        p = at + 2
+        while p in hits:
+            run.append(p)
+            p += 2
+        seen.update(run)
+        if len(run) < 3:
+            continue
+        for p in run:
+            add(hits[p], 'ptr16', p)
 
     result = []
     for off in sorted(streams):

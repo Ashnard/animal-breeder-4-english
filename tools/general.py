@@ -27,6 +27,8 @@ class Allocator:
         self.records = {}
         self.bank_data = {}
         self.next_index = 0
+        self.same_used = {}
+        self.src_runs = {}
         self.stats = {'banks': 0, 'records': 0, 'streams': 0, 'stream_bytes': 0}
 
     def _open_bank(self):
@@ -85,6 +87,48 @@ class Allocator:
         addr = 0x4000 + pos
         return addr, st['bank']
 
+    def _bank_runs(self, bank):
+        if bank not in self.src_runs:
+            start = bank * 0x4000
+            data = self.src[start:start + 0x4000]
+            runs = []
+            i = 0
+            while i < len(data):
+                if data[i] == 0:
+                    j = i
+                    while j < len(data) and data[j] == 0:
+                        j += 1
+                    if j - i >= 128:
+                        runs.append((start + i, start + j))
+                    i = j
+                else:
+                    i += 1
+            self.src_runs[bank] = runs
+        return self.src_runs[bank]
+
+    def same_bank_stream(self, data, bank, words):
+        raw = b''.join(word(w) for w in words)
+        need = len(raw)
+        used = self.same_used.setdefault(bank, [])
+        for start, end in reversed(self._bank_runs(bank)):
+            pos = end
+            while pos - need >= start:
+                pos = (pos - need) & ~1
+                if pos - need < start:
+                    break
+                if any(not (pos + need <= a or pos >= z) for a, z in used):
+                    pos -= 2
+                    continue
+                if any(data[pos:pos + need]):
+                    pos -= 2
+                    continue
+                data[pos:pos + need] = raw
+                used.append((pos, pos + need))
+                self.stats['streams'] += 1
+                self.stats['stream_bytes'] += need
+                return 0x4000 + (pos - bank * 0x4000), bank
+        raise ValueError(f'no same-bank space left in bank {bank:02x} for {need} bytes')
+
     def apply(self, data):
         for st in self.banks:
             b = st['bank']
@@ -92,6 +136,34 @@ class Allocator:
             if any(self.src[start:start + 0x4000]):
                 raise ValueError(f'pool bank {b:02x} is not empty in source')
             data[start:start + 0x4000] = st['data']
+
+
+def chunk_tiles(s):
+    """Render a static segment to its ordered 16-byte 2bpp VRAM tiles."""
+    from font import encode
+    if not s:
+        return b''
+    bad = [c for c in s if c not in COLUMNS]
+    if bad:
+        raise ValueError(f'unsupported character(s) {bad!r} in {s!r}')
+    starts = []
+    x = 0
+    for c in s:
+        starts.append((x, c))
+        x += glyph(c)[0]
+    out = bytearray()
+    for left in range(0, width(s), 8):
+        rows = [[0] * 8 for _ in range(8)]
+        for i, c in starts:
+            if i < left + 8 and i + glyph(c)[0] > left:
+                advance, *bits = glyph(c)
+                for y, b in enumerate(bits, 1):
+                    for k in range(advance - 1):
+                        px = i + k - left
+                        if 0 <= px < 8 and b & (128 >> k):
+                            rows[y][px] = 3
+        out += encode([v for row in rows for v in row])
+    return bytes(out)
 
 
 def encode_segment(seg, alloc, max_width=None):
@@ -156,7 +228,7 @@ def encode_stream(text, alloc, max_width=None):
 
 
 def stream_ref_sites(rec):
-    """Yield (pointer_offset, bank_offset) sites for a stream record."""
+    """Return patchable (pointer_offset, bank_offset_or_None) reference sites."""
     sites = set()
     for ref in rec['refs']:
         kind = ref['kind']
@@ -165,7 +237,9 @@ def stream_ref_sites(rec):
             sites.add((at + 1, at + 3))
         elif kind == 'call':
             sites.add((at - 5, at - 2))
-    return sorted(sites)
+        elif kind == 'ptr16':
+            sites.add((at, None))
+    return sorted(sites, key=lambda x: (x[0], -1 if x[1] is None else x[1]))
 
 
 def layout_cells(text, control_cells=None, default_control_cells=2):
@@ -227,9 +301,13 @@ def install_translations(data, streams_by_off, translations, alloc, default_widt
                 raise ValueError(f'{off:06x}: line cells {cells} exceed {max_cells}')
         words = encode_stream(text, alloc, max_width=max_width)
         rec = streams_by_off[off]
-        if not stream_ref_sites(rec):
+        sites = stream_ref_sites(rec)
+        if not sites:
             raise ValueError(f'stream {off:06x} has no patchable reference')
-        addr, bank = alloc.stream(words)
+        if any(ref['kind'] == 'ptr16' for ref in rec['refs']):
+            addr, bank = alloc.same_bank_stream(data, rec['bank'], words)
+        else:
+            addr, bank = alloc.stream(words)
         patch_stream(data, rec, addr, bank)
 
 
@@ -238,7 +316,8 @@ def patch_stream(data, rec, addr, bank, site_filter=None):
         if site_filter and not site_filter(rec, ptr_off, bank_off):
             continue
         data[ptr_off:ptr_off + 2] = word(addr)
-        data[bank_off] = bank
+        if bank_off is not None:
+            data[bank_off] = bank
 
 CONTROL_TABLE_ADDRS = (
     0x29BE, 0x29C4, 0x2A50, 0x2A54, 0x2A9B, 0x2AAB, 0x2AF6, 0x2AFE, 0x2B47, 0x2B4D,
