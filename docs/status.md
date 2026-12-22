@@ -1,11 +1,21 @@
-# Prototype · 2026-12-21
+# Status · v1.0-rc1
 
-v0.2-beta (packaged locally in gitignored `release/`, SHA-1 8f18741ae430e903b9c9d910935a2988d85502a8): the full script was compared with the Japanese and 713 entries were corrected or added. The extractor now also finds inline and three-byte pointer tables (habitats, town help, exam questions and answers), for 2,014 streams. Encyclopedia entries were reflowed to their real 16×2 box; the beta cut off every third line. The profile-page patch no longer overwrites tiles `$05-$09`, which the animal shop uses for its portrait frame. Training results, shop heading, market level and the four town signs were redrawn. `qa.py`, `gameplay_qa.py`, `general_qa.py`, `species_qa.py` (all 128 recaptured), `identity.py`, `text.py` and `batches.py check` pass. Not seen in-game: auditions, contests, exams, illness events, endings and most help pages.
+The build has SHA-1 `8f18741ae430e903b9c9d910935a2988d85502a8`.
 
-The game's own ♡ (173 entries) and ☆ (210 entries) now appear wherever the Japanese has them; the beta showed `*` or `!`.
+## Done
 
-The section below describes v0.1-beta.
+- All 2,014 extracted text streams are translated and checked once against the Japanese.
+- All 128 species names fit the naming and data-sheet fields.
+- Tile-drawn labels are redrawn in English; see [graphics](re/graphics.md).
+- The game's own ♡ (173 entries) and ☆ (210 entries) appear wherever the Japanese has them.
+- `identity.py`, `text.py`, `batches.py check`, `qa.py`, `general_qa.py`, `gameplay_qa.py` and `species_qa.py` pass in SameBoy 1.0.3 (CGB).
 
-Cold boots passed in SameBoy 1.0.3, CGB seed 42. The normal cold-boot route covers the sign, character/animal naming, layout switching, AB input, prologue and post-prologue story scenes, live-name control substitutions, the ranch tutorial, weekly menus, data sheet, save screen and save/reload. Menu and event-box overflow fixes were verified in-game (event pages now fit 14×3; menu labels fit their per-box widths including widened 3-tile Meat/Save boxes). Gameplay/save screenshots are in `work/qa/screens/` and gameplay route QA is runnable with `python -X utf8 tools/gameplay_qa.py`.
+## Seen in-game
 
-The source art and opening script round-trip byte-for-byte. All 128 animal species names are mapped in `species.tsv` and installed with proportional text in both the naming and data-sheet fields; `tools/species_qa.py --cached` passes all 128 IDs, with the three full-name updates (Southern Sea Lion, Hippopotamus, Indian Rhinoceros) also cold-booted. Real species use common English names; invented species keep Hepburn names. The text engine is mapped in `docs/re/text.md`, and `python -X utf8 tools/text.py` round-trips the 1,957-stream corpus extracted from event commands, direct calls, 2-byte pointer tables and inline pointers. All 1,957 streams are translated in `translations.json` (19 batches; `tools/batches.py check` passes all), imported through `tools/build.py`; opening prologue pages, controls, marker QA, player cold-boot route and gameplay menu/save route pass (`qa.py`, `general_qa.py`, `gameplay_qa.py`, `species_qa.py --cached`). The tile-drawn HUD, bottom bar, both animal data pages (status and profile), save title/slots, ranking title/entry labels and guide counter were reviewed against `fonts/` and redrawn with `fonts/RetroSans.ttf` through `tools/graphics_labels.py`; updated screenshots are in `work/final/` and `work/animalsel_fixed/`. Status-page terms were shortened slightly (`Lively`, `Weary`) so every status fits the four-tile field without wrapping into the growth value's first tile. The BPS reproduces SHA-1 7885822f5e01c522a7fde3c7051ad735646d05f7. Beta release `v0.1-beta` is packaged locally in gitignored `release/Animal_Breeder_4_EN_v0.1-beta.zip` (115,304 bytes, SHA-1 22849335ef54e8b59c978ca6e26ea37da7f22e59) as BPS patch + README only, and `python -X utf8 tools/release.py --version 0.1-beta --force` passes on the candidate. Remaining work before a non-beta release: a human proofread, a playthrough of the later events and ending, and hardware/flashcart testing.
+Naming, prologue, ranch tutorial, weekly menus, training, data sheet, encyclopedia, town, shops, castle introduction, and save/reload.
+
+## Remaining before 1.0
+
+- Play through the auditions, contests, exams, illness events, endings and most help pages.
+- Independent human proofread.
+- Test on real hardware or flashcarts, and with saves from the Japanese version.

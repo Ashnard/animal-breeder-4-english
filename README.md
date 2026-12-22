@@ -1,6 +1,6 @@
 # Animal Breeder 4 · English translation
 
-Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The current version is **v0.2-beta**.
+Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The current version is **v1.0-rc1**, a release candidate.
 
 ## Screenshots
 
@@ -13,7 +13,7 @@ Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The
 
 You need your own clean copy of the Japanese game. No ROM is included.
 
-1. Unzip the release to get `Animal_Breeder_4_EN_v0.2-beta.bps`.
+1. Download the zip from [Releases](https://github.com/Ashnard/animal-breeder-4-english/releases) and unzip it to get `Animal_Breeder_4_EN_v1.0-rc1.bps`.
 2. Open [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in your browser, or use [Flips](https://github.com/Alcaro/Flips) on your computer.
 3. Choose your Japanese ROM as the original file and the `.bps` as the patch.
 4. Apply the patch and save the new `.gbc` file.
@@ -21,7 +21,7 @@ You need your own clean copy of the Japanese game. No ROM is included.
 
 If the patcher reports a wrong checksum, your ROM isn't the clean Japanese version. Compare it with these values:
 
-| | Japanese original | Patched v0.2-beta |
+| | Japanese original | Patched v1.0-rc1 |
 |---|---|---|
 | Size | 4,194,304 bytes | 4,194,304 bytes |
 | CRC32 | `83D838C3` | `1850F001` |
