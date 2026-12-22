@@ -1,6 +1,6 @@
 """Build, verify and package this beta/release as BPS patch + README zip.
 
-    python -X utf8 tools/release.py --version 0.1-beta [--force] [--skip-qa]
+    python -X utf8 tools/release.py --version 0.2-beta [--force] [--skip-qa]
 
 Writes gitignored release/Animal_Breeder_4_EN_v<version>.bps and .zip.
 The zip holds only the patch and README.md; no ROM is copied into release/.
@@ -39,7 +39,7 @@ def sums(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", required=True, help="version label, e.g. 0.1-beta")
+    ap.add_argument("--version", required=True, help="version label, e.g. 0.2-beta")
     ap.add_argument("--force", action="store_true", help="overwrite existing release files for this version")
     ap.add_argument("--skip-qa", action="store_true", help="skip cold-boot QA checks (iteration only, not a release)")
     a = ap.parse_args(argv)
@@ -101,7 +101,7 @@ def main(argv=None):
     # Fixed timestamps keep the release zip reproducible across rebuilds.
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in [(patch.name, patch_bytes), ("README.md", readme_text.encode("utf8"))]:
-            info = zipfile.ZipInfo(name, date_time=(2026, 12, 15, 0, 0, 0))
+            info = zipfile.ZipInfo(name, date_time=(2026, 12, 21, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             z.writestr(info, data)

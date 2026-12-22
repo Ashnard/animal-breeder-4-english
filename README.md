@@ -1,18 +1,24 @@
 # Animal Breeder 4 · English beta
 
-Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. This is **beta release v0.1-beta** for playtesting. No pre-patched ROM is included; the release archive contains only the BPS patch and this README.
+Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. This is **beta release v0.2-beta** for playtesting. No pre-patched ROM is included; the release archive contains only the BPS patch and this README.
 
 ## Release information
 
-- Patch: `Animal_Breeder_4_EN_v0.1-beta.bps`
+- Patch: `Animal_Breeder_4_EN_v0.2-beta.bps`
 - Base ROM: `Animal Breeder 4 (Japan).gbc`
   - 4,194,304 bytes, CRC32 `83D838C3`, MD5 `22D11B8D9670FB9B4CA84368F0F50CEE`, SHA-1 `2f7854cfc227ecc395551ea4c0b62256f0757514`
 - Patched ROM (this beta):
-  - 4,194,304 bytes, CRC32 `2918FC7F`, MD5 `4CBC29C4C5CC2CD0B49F42C4C601F35A`, SHA-1 `7885822f5e01c522a7fde3c7051ad735646d05f7`
+  - 4,194,304 bytes, CRC32 `1850F001`, MD5 `CEE37B303184CA93707A112540619A4C`, SHA-1 `8f18741ae430e903b9c9d910935a2988d85502a8`
 - Tested with: SameBoy 1.0.3 and headless gbemu-cli cold-boot QA (CGB mode)
-- Cold boot note: apply the BPS patch to the clean base dump with any BPS patcher (Flips, RomPatcher.js, etc.) or `python -X utf8 tools/bps.py apply "Animal Breeder 4 (Japan).gbc" "Animal_Breeder_4_EN_v0.1-beta.bps" "Animal Breeder 4 EN.gbc"`, then cold boot the patched ROM. Do not reuse a savestate from another build.
+- Cold boot note: apply the BPS patch to the clean base dump with any BPS patcher (Flips, RomPatcher.js, etc.) or `python -X utf8 tools/bps.py apply "Animal Breeder 4 (Japan).gbc" "Animal_Breeder_4_EN_v0.2-beta.bps" "Animal Breeder 4 EN.gbc"`, then cold boot the patched ROM. Do not reuse a savestate from another build.
 
-The source tree is ahead of this package. It builds CRC32 `1850F001`, SHA-1 `8f18741ae430e903b9c9d910935a2988d85502a8`; the table below describes that build.
+## Changes since v0.1-beta
+
+- Checked the whole script against the Japanese and corrected mistranslations and tone.
+- Translated text the first beta missed: habitat names, town help and exam questions.
+- Redrew the town signs, shop heading, market level, training results and guide counters in English.
+- Restored the game's ♡ and ☆ symbols.
+- Fixed encyclopedia entries losing their last line, garbage around the animal-shop portrait, and mid-word wraps on the profile page.
 
 ## Translation status
 
@@ -26,10 +32,9 @@ The source tree is ahead of this package. It builds CRC32 `1850F001`, SHA-1 `8f1
 | Habitat names, town help and exam questions | Translated | Habitat pages checked in the emulator; exam and most help pages not yet seen in-game. |
 | Ending and credits | Pending review | Not yet independently verified in the beta. |
 
-## Known issues in v0.1-beta
+## Known issues in v0.2-beta
 
 - Independent story/translation review and polish are not finished; wording may change in later releases.
-- These are fixed in the source tree but not in the v0.1-beta package: Japanese town signs, shop heading, market level, training labels, habitat names, town help and exam questions; cut-off third lines in encyclopedia entries; garbage around the animal-shop portrait; mid-word wraps on the profile page.
 - The auditions, contests, exams, illness events and endings have not been played through in English.
 - Compatibility with original hardware/flashcarts and with saves from other builds was not separately tested. Save/reload passes in the cold-boot emulator route.
 
@@ -51,7 +56,7 @@ To check each commit, enable the hook with `git config core.hooksPath tools/hook
 To package this release locally as a BPS patch plus README zip:
 
 ```powershell
-python -X utf8 tools/release.py --version 0.1-beta
+python -X utf8 tools/release.py --version 0.2-beta
 ```
 
 ## Testing
