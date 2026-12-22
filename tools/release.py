@@ -8,6 +8,7 @@ Never publishes or uploads anything.
 """
 import argparse
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -98,9 +99,13 @@ def main(argv=None):
         sys.exit("release stopped at re-apply: patch does not reproduce the build")
     print("== re-apply: patch reproduces build byte-for-byte")
 
+    # The zip has no images or docs folder, so leave those parts out of its README.
+    zip_readme = re.sub(r"^## Screenshots\n.*?(?=^## )", "", readme_text, flags=re.S | re.M)
+    zip_readme = re.sub(r"^To build the patch yourself.*\n\n", "", zip_readme, flags=re.M)
+
     # Fixed timestamps keep the release zip reproducible across rebuilds.
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in [(patch.name, patch_bytes), ("README.md", readme_text.encode("utf8"))]:
+        for name, data in [(patch.name, patch_bytes), ("README.md", zip_readme.encode("utf8"))]:
             info = zipfile.ZipInfo(name, date_time=(2026, 12, 21, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
