@@ -1,50 +1,40 @@
 """Replace the game's tile-drawn Japanese UI labels with English pixel text.
 
 The labels are pre-rendered 8x8 2bpp tiles (and a few 8x16 OAM labels), not
-streams handled by the dialogue engine.  We draw the English labels with
-RetroSans.ttf from the bundled fonts directory and patch the tile data and
-the animal-sheet map/attribute tables that reference it.
+streams handled by the dialogue engine.  We draw the English labels with the
+dialogue letters from font.py and patch the tile data and the animal-sheet
+map/attribute tables that reference it.
 """
-from functools import lru_cache
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from font import COLUMNS
+from species import NARROW
 
-ROOT = Path(__file__).resolve().parents[1]
-FONT = ROOT / 'fonts' / 'RetroSans.ttf'
-FONT_SIZE = 12
-THRESHOLD = 96
+# Labels have less room than dialogue: slightly narrower capitals throughout,
+# and tighter letters for the few that still would not fit their tiles.
+LETTERS = {**COLUMNS, 'P': '3f090906', 'S': '22252519'}
+TIGHT = {
+    'Pets': NARROW,
+    'Stamina': {'a': NARROW['a']},
+    'Left': {'L': '3f2020'},
+    'Cute Points': {'C': '1e212121', ' ': '00'},
+    'SELECT: Info': {' ': '00'},
+    'A: Trait': {' ': '00'},
+    'A: Stats': {' ': '00'},
+}
 
 
-@lru_cache(maxsize=None)
-def text_bitmap(s, size=FONT_SIZE, threshold=THRESHOLD):
+def text_bitmap(s):
     """Return (width, height, rows) where each row is a list of bool ink."""
-    f = ImageFont.truetype(str(FONT), size)
-    im = Image.new('L', (512, 48), 255)
-    d = ImageDraw.Draw(im)
-    d.text((0, 0), s, font=f, fill=0)
-    px = im.load()
-    xs = [x for y in range(48) for x in range(512) if px[x, y] < threshold]
-    ys = [y for y in range(48) for x in range(512) if px[x, y] < threshold]
-    if not xs:
-        raise ValueError(f'no pixels for {s!r}')
-    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    rows = [[px[x, y] < threshold for x in range(x0, x1 + 1)] for y in range(y0, y1 + 1)]
-    return x1 - x0 + 1, y1 - y0 + 1, rows
-
-
-def compact_bitmap(s, max_w):
-    """Return a text bitmap, dropping empty inter-letter columns if too wide."""
-    w, h, rows = text_bitmap(s)
-    if w <= max_w:
-        return w, h, rows
-    blanks = [x for x in range(1, w - 1)
-              if not any(rows[y][x] for y in range(h))]
-    need = w - max_w
-    if len(blanks) < need:
-        raise ValueError(f'{s!r} cannot fit {max_w}px without scaling')
-    drop = set(blanks[-need:])
-    keep = [x for x in range(w) if x not in drop]
-    return len(keep), h, [[rows[y][x] for x in keep] for y in range(h)]
+    letters = {**LETTERS, **TIGHT.get(s, {})}
+    cols = []
+    for c in s:
+        cols += [*bytes.fromhex(letters[c]), 0]
+    cols.pop()
+    rows = [[bool(v >> y & 1) for v in cols] for y in range(7)]
+    while not any(rows[-1]):
+        rows.pop()
+    while not any(rows[0]):
+        rows.pop(0)
+    return len(cols), len(rows), rows
 
 
 def decode_tile(data):
@@ -107,16 +97,16 @@ def slice_tiles(buf, x0, tile_count):
     return out
 
 
-def place_text(buf, s, x0, y0, ink, size=FONT_SIZE):
-    draw_mask(buf, x0, y0, text_bitmap(s, size), ink)
+def place_text(buf, s, x0, y0, ink):
+    draw_mask(buf, x0, y0, text_bitmap(s), ink)
 
 
-def centered_text(buf, s, x0, width, ink, y=None, size=FONT_SIZE):
-    tw, th, _ = text_bitmap(s, size)
+def centered_text(buf, s, x0, width, ink, y=None):
+    tw, th, _ = text_bitmap(s)
     x = x0 + (width - tw) // 2
     if y is None:
         y = 0 if th >= 8 else 1
-    place_text(buf, s, x, y, ink, size)
+    place_text(buf, s, x, y, ink)
     return x, y, tw, th
 
 
@@ -346,7 +336,7 @@ def patch_animal(put, src):
     unit_tile((0x2b,), 'w', 8, y=2)
 
     # Header "Stats" spans two tile rows but fits inside columns 2..4.
-    title_fill = text_bitmap('Stats', 13)
+    title_fill = text_bitmap('Stats')
     ow, oh, om = outline_mask(title_fill)
     comp = canvas(40, 16, 1)
     for y in range(8):
@@ -393,7 +383,7 @@ def patch_animal(put, src):
 
     # (row, text, n_cells, box_x, box_w, y)
     for row, s, n, box_x, box_w, y in [
-        (9, 'Stamina', 4, 10, 29, 1),
+        (9, 'Stamina', 4, 9, 29, 1),
         (10, 'Heart', 3, 10, 22, 1),
         (12, 'Looks', 3, 8, 24, 1),
         (13, 'Speed', 3, 8, 24, 0),
@@ -501,7 +491,7 @@ def patch_save(put, src):
             for y in range(8):
                 for x in range(8):
                     comp[row + y][c * 8 + x] = tile[y][x]
-    mask = text_bitmap('Save', 16)
+    mask = text_bitmap('Save')
     tw, th, _ = mask
     ow, oh, om = outline_mask(mask)
     tx = (32 - ow) // 2
@@ -555,7 +545,7 @@ def patch_ranking(put, src):
         (0, tuple(range(0x36, 0x40)), 'BREEDER'),
         (1, tuple(range(0x46, 0x50)), 'RANKING'),
     ]:
-        mask = text_bitmap(text, 15)
+        mask = text_bitmap(text)
         ow, oh, om = outline_mask(mask)
         buf = canvas(80, 8, 0)
         tx = (80 - ow) // 2
@@ -583,7 +573,7 @@ def patch_ranking(put, src):
     ]:
         w = len(tids) * 8
         buf = canvas(w, 8, 0)
-        mask = compact_bitmap(text, w - 2) if text == 'Pets' else text_bitmap(text)
+        mask = text_bitmap(text)
         tw, th, _ = mask
         x = (w - tw) // 2
         y = 1 if th <= 7 else 0
@@ -614,7 +604,7 @@ def patch_guide(put, src):
         ((0x0d, 0x0e), (0x3408d4, 0x3408e4), 'Pets'),
     ]:
         buf = canvas(16, 8, 0)
-        mask = compact_bitmap(text, 14) if text == 'Pets' else text_bitmap(text)
+        mask = text_bitmap(text)
         tw, th, _ = mask
         draw_mask(buf, (16 - tw) // 2, 1 if th <= 7 else 0, mask, 2)
         tiles = slice_tiles(buf, 0, 2)

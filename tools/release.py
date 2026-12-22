@@ -1,6 +1,6 @@
 """Build, verify and package this release as BPS patch + README zip.
 
-    python -X utf8 tools/release.py --version 1.0-rc1 [--force] [--skip-qa]
+    python -X utf8 tools/release.py --version 1.0-rc2 [--force] [--skip-qa]
 
 Writes gitignored release/Animal_Breeder_4_EN_v<version>.bps and .zip.
 The zip holds only the patch and README.md; no ROM is copied into release/.
@@ -40,7 +40,7 @@ def sums(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", required=True, help="version label, e.g. 1.0-rc1")
+    ap.add_argument("--version", required=True, help="version label, e.g. 1.0-rc2")
     ap.add_argument("--force", action="store_true", help="overwrite existing release files for this version")
     ap.add_argument("--skip-qa", action="store_true", help="skip cold-boot QA checks (iteration only, not a release)")
     a = ap.parse_args(argv)

@@ -16,7 +16,7 @@ The 128 species names use little-endian pointers at file offset 5C858 (17:4858).
 
 ## Tile-drawn gameplay UI
 
-These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the `2845` text engine, so `tools/text.py` and `translations.json` do not touch them. `tools/graphics_labels.py` redraws them during the build with `fonts/RetroSans.ttf` at size 12 (96/255 coverage threshold). RetroSans was chosen from the supplied fonts because its pixel-grid mixed-case glyphs stay crisp at 1x, match the narrow height/width limits of the 8×8 tile strips, and remain legible next to the existing VWF English font.
+These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the `2845` text engine, so `tools/text.py` and `translations.json` do not touch them. `tools/graphics_labels.py` redraws them during the build with the dialogue letters from `tools/font.py`. `P` and `S` are a pixel narrower there, and the `TIGHT` table narrows a few more letters in labels that would not fit their tiles.
 
 | Screen | Replaced elements | ROM tile/layout patched |
 |---|---|---|
