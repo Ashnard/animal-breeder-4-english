@@ -4,9 +4,20 @@ import collections, json, re, struct, sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ROM = ROOT / 'rom/Animal Breeder 4 (Japan).gbc'
-CONTROL_HIGH = {0x50, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0}
+CONTROL_HIGH = {0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0}
 PAGE_END = 0xF000
 LINE_BREAK = 0xE000
+
+# Two-byte pointer tables whose code loads a fixed text bank that differs from
+# the table's own bank: (table file offset, entries, text bank, table user).
+FAR_TABLES = (
+    (0x448c2, 4, 0xF8, 'exam questions'),
+    (0x44989, 4, 0xF8, 'exam answers'),
+    (0x38501, 12, 0xFC, 'encyclopedia habitats'),
+    (0x282f9, 4, 0xFC, "Arlin's shop help"),
+    (0x2901f, 3, 0xFC, 'Animal Market help'),
+    (0x29c6a, 4, 0xFC, 'castle help'),
+)
 
 # Glyph codes are tile indices into the font at FF:4E4A (file offset 3FCE4A).
 # 0x00 space, 0x01-0x27 punctuation/symbols, 0x2A-0x33 digits, 0x34-0x4D A-Z,
@@ -24,7 +35,7 @@ CHARS = {
     0x1F: '＜', 0x20: '＞', 0x21: '￥', 0x22: '＄', 0x23: '％',
     0x24: '＃', 0x25: '＆', 0x26: '＊', 0x27: '☆',
     0x113: '❖', 0x114: '♡', 0x115: '王', 0x116: '何', 0x117: '科',
-    0x118: '!', 0x119: '型', 0x11A: '月', 0x11B: '国', 0x11C: '今',
+    0x118: '💦', 0x119: '型', 0x11A: '月', 0x11B: '国', 0x11C: '今',
     0x11D: '才', 0x11E: '子', 0x11F: '週', 0x120: '女', 0x121: '小',
     0x122: '上', 0x123: '人', 0x124: '太', 0x125: '株', 0x126: '大',
     0x127: '男', 0x128: '中', 0x129: '日', 0x12A: '年', 0x12B: '力',
@@ -103,9 +114,9 @@ def extract(rom):
     """Return every text stream referenced by event records, calls or data triples."""
     streams = collections.defaultdict(lambda: {'refs': []})
 
-    def add(off, kind, loc, **meta):
+    def add(off, kind, loc, min_glyphs=2, **meta):
         words = read_text(rom, off)
-        if not words or nonblank(words) < 2:
+        if not words or nonblank(words) < min_glyphs:
             return False
         rec = streams[off]
         rec['off'] = off
@@ -143,8 +154,14 @@ def extract(rom):
             bank = m.group(3)[0]
             box = m.group(3)[1]
             off = bank * 0x4000 + (ptr - 0x4000) if bank else ptr
-            add(off, 'call', i, box=box, clear=m.group(1)[0])
+            add(off, 'call', i, min_glyphs=1, box=box, clear=m.group(1)[0])
         i += 1
+
+    for table, count, bank, _ in FAR_TABLES:
+        for at in range(table, table + 2 * count, 2):
+            ptr = rom[at] | (rom[at + 1] << 8)
+            if not add(bank * 0x4000 + (ptr - 0x4000), 'far16', at):
+                raise ValueError(f'far table entry {at:06x} is not text')
 
     # Same-bank two-byte pointer tables (item descriptions, status labels,
     # job names, etc.). Require a run of at least three pointer entries to

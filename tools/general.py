@@ -8,6 +8,7 @@ CONTROL_HIGH = {0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0
 GLYPH_ADDR = {c: 0x7D00 + 8 * i for i, c in enumerate(COLUMNS)}
 GLYPH_BYTES = glyph_table()
 RECORD_BYTES = 16
+ENCYCLOPEDIA = (0x3EEDB3, 0x3F6BB0)
 STREAM_START = 0x1000
 STREAM_END = 0x3D00
 GLYPH_OFFSET = 0x3D00  # CPU 7D00 inside a switchable bank
@@ -237,7 +238,7 @@ def stream_ref_sites(rec):
             sites.add((at + 1, at + 3))
         elif kind == 'call':
             sites.add((at - 5, at - 2))
-        elif kind == 'ptr16':
+        elif kind in ('ptr16', 'far16'):
             sites.add((at, None))
     return sorted(sites, key=lambda x: (x[0], -1 if x[1] is None else x[1]))
 
@@ -281,30 +282,37 @@ def install_translations(data, streams_by_off, translations, alloc, default_widt
     """Relocate and link translated streams, patching event and call references."""
     for key, val in translations.items():
         off = int(key, 16) if isinstance(key, str) else int(key)
+        # The encyclopedia box is 16x2 tiles; the usual event box is 14x3.
+        line_width = 128 if ENCYCLOPEDIA[0] <= off < ENCYCLOPEDIA[1] else default_width
         if off not in streams_by_off:
             raise ValueError(f'unknown stream {off:06x}')
         if isinstance(val, dict):
             text = val['text']
-            max_width = val.get('max_width', default_width)
+            max_width = val.get('max_width', line_width)
             max_cells = val.get('max_cells')
             control_cells = val.get('control_cells')
+            tiles = val.get('tiles')
             control_cells = ({int(k, 16): v for k, v in control_cells.items()}
                              if control_cells else None)
         else:
             text = val
-            max_width = default_width
+            max_width = line_width
             max_cells = None
             control_cells = None
+            tiles = None
         if max_cells is not None:
             cells = layout_cells(text, control_cells)
             if max(cells, default=0) > max_cells:
                 raise ValueError(f'{off:06x}: line cells {cells} exceed {max_cells}')
         words = encode_stream(text, alloc, max_width=max_width)
+        if tiles:
+            # A label the game draws from two streams: keep only these tiles.
+            words = words[:-1][tiles[0]:tiles[1]] + [0xF000]
         rec = streams_by_off[off]
         sites = stream_ref_sites(rec)
         if not sites:
             raise ValueError(f'stream {off:06x} has no patchable reference')
-        if any(ref['kind'] == 'ptr16' for ref in rec['refs']):
+        if any(ref['kind'] in ('ptr16', 'far16') for ref in rec['refs']):
             addr, bank = alloc.same_bank_stream(data, rec['bank'], words)
         else:
             addr, bank = alloc.stream(words)

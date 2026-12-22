@@ -27,9 +27,13 @@ These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the
 | Animal profile sheet (page 2, A button) | `Money`, `Trait`, `Nature`, `Cute Points`, `A: Stats` | Bank 17 map/attr `5DCF5`/`5DB8D`; labels share the same tile block as page 1 |
 | Save screen | `Save`, slot `M`/`W` (月/週) | Bank 16 block `587EA` (title `$0C-$0F`, `$1C-$1F`; slots `$11`, `$21`); clean background reuses alternating tiles `$0A/$0B` and `$1A/$1B` |
 | Ranking screen | two-line `BREEDER`/`RANKING` title, `Level`, `Animals`, `Pets` | Bank 15 block `546E4` title `$36-$3F`/`$46-$4F`; attr map `54FA4`; bank 1 label tiles `54F08` |
-| Guide counter | `Left ... Pets` (あと … ひき) | Bank 13 glyph tiles `3408B4-$3408E4`; the dynamic count tiles are untouched |
+| Guide counter | `Left ... Pets` (あと … ひき) | All 12 copies of the glyph tiles at `3408B4-$3408E4`; the dynamic count tiles are untouched |
+| Training results | `Looks`, `Speed`, `Power`, `Smarts` | Bank 3 tiles `E830`–`E920`, map rows at `5D30`, `5D58`, `5D80`, `5DA8`. Rows no longer share tiles; `$2B-$32` look free but menu text overwrites them |
+| Shop item screen | `Select Item`, `Money` | Tile block `339E5C`: `$45-$4C`/`$55-$5C` and `$1A-$1D` |
+| Market level | `Level` (レベル) | `34DCC`, three tiles |
+| Town signs | `Castle`, `Shop`, `Outside`, `Ranch` | 48×16 px sprites at `354C9`, `35589`, `356C9`, `35789` |
 
-The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to slots free across both animal data pages (the two pages share bank 17 tile data, so new IDs are allocated only after accounting for both tilemaps). Dynamic value strings are drawn into VRAM bank 1 using a 16-tile-wide sheet grid; overflowing a field wraps to the next grid row and can share tile slots with another field. The status field is four tiles wide, so its terms must stay within 32 px (`Lively`, `Healthy`, `Tired`, `Weary`, `Sick`) or they wrap into the tile slot used by the growth value. Remaining graphics/text gaps: the town-map sign labels (not reached from the current save route), and the guide/town description strings stored at `FC:0000-046A` are text-engine streams outside the current extracted corpus, not tile-drawn labels.
+The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to slots free across both animal data pages (the two pages share bank 17 tile data, so new IDs are allocated only after accounting for both tilemaps). Dynamic value strings are drawn into VRAM bank 1 using a 16-tile-wide sheet grid; overflowing a field wraps to the next grid row and can share tile slots with another field. The status field is four tiles wide, so its terms must stay within 32 px (`Lively`, `Healthy`, `Tired`, `Weary`, `Sick`) or they wrap into the tile slot used by the growth value. The animal shop loads the same bank 17 block and draws its portrait frame with `$05-$09`, so those tiles must keep the original art.
 
 ## Keyboard
 

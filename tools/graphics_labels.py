@@ -462,16 +462,21 @@ def patch_animal(put, src):
                     continue
                 non_target_used.add(fixed.get(cell, original_maps[li][r][c]))
     pool = [tid for tid in range(0x05, 0x80)
-            if tid not in (0x30, 0x39, 0x63) and tid not in non_target_used]
-    need = sum(len(cells) for cells, _ in groups)
+            if tid not in (0x30, 0x39, 0x63) and tid not in non_target_used
+            # The animal shop loads this block too and draws its portrait
+            # frame with $05-$09.
+            and tid not in range(0x05, 0x0a)]
+    need = len({tile for _, tiles in groups for tile in tiles})
     assert len(pool) >= need, (len(pool), need)
     it = iter(pool)
     map_updates = dict(fixed)
+    tile_ids = {}
     for cells, tiles in groups:
         for cell, tile in zip(cells, tiles):
-            tid = next(it)
-            map_updates[cell] = tid
-            put(animal_tile_offset(tid), tile)
+            if tile not in tile_ids:
+                tile_ids[tile] = next(it)
+                put(animal_tile_offset(tile_ids[tile]), tile)
+            map_updates[cell] = tile_ids[tile]
     for (li, r, c), tid in map_updates.items():
         put(layout_map_addr(li, r, c), bytes([tid]))
     # Layout 0 originally used palette 4 for the long vowel blank in the
@@ -595,6 +600,15 @@ def patch_ranking(put, src):
 def patch_guide(put, src):
     # BG tile block glyphs: $0b=あ, $0c=と, $0d=ひ, $0e=き.
     # White background index 0, purple ink index 2 (palette 2).
+    # Each of the 12 habitat pages carries its own copy of the four glyphs.
+    glyphs = src[0x3408b4:0x3408f4]
+    copies = []
+    at = src.find(glyphs)
+    while at >= 0:
+        copies.append(at)
+        at = src.find(glyphs, at + 1)
+    if len(copies) != 12:
+        raise ValueError(f'expected 12 guide counter copies, found {len(copies)}')
     for tids, offsets, text in [
         ((0x0b, 0x0c), (0x3408b4, 0x3408c4), 'Left'),
         ((0x0d, 0x0e), (0x3408d4, 0x3408e4), 'Pets'),
@@ -604,8 +618,110 @@ def patch_guide(put, src):
         tw, th, _ = mask
         draw_mask(buf, (16 - tw) // 2, 1 if th <= 7 else 0, mask, 2)
         tiles = slice_tiles(buf, 0, 2)
-        for off, tile in zip(offsets, tiles):
-            put(off, tile)
+        for base in copies:
+            for off, tile in zip(offsets, tiles):
+                put(base + off - 0x3408b4, tile)
+
+
+# ---------------------------------------------------------------------------
+# Stat bars shown after training
+# ---------------------------------------------------------------------------
+
+def patch_training(put, src):
+    # Text index 0 on an index 1 band; index 3 is the white panel. The Japanese
+    # labels share tiles, so give each row its own, using the two unused solid
+    # tiles $39/$3a. ($2b-$32 look free too, but menu text overwrites them.)
+    def offset(tid):
+        return 0xe800 + (tid - 0x23) * 16 if tid <= 0x2a else 0xe8b0 + (tid - 0x33) * 16
+
+    for tid in (0x39, 0x3a):
+        assert src[offset(tid):offset(tid) + 16] == b'\xff' * 16
+    end = decode_tile(src[offset(0x24):offset(0x24) + 16])
+    for text, cells, old, tids in [
+        ('Looks', 0x5d30, '26 27 28 24', (0x26, 0x27, 0x28)),
+        ('Speed', 0x5d58, '29 2a 33 34', (0x29, 0x2a, 0x34)),
+        ('Power', 0x5d80, '35 36 37 24', (0x35, 0x36, 0x37)),
+        ('Smarts', 0x5da8, '36 28 38 34', (0x33, 0x38, 0x39, 0x3a)),
+    ]:
+        n = len(tids)
+        buf = canvas(n * 8, 8, 3)
+        for y in range(2, 7):
+            buf[y] = [1] * (n * 8)
+        if n == 4:
+            for y in range(8):
+                buf[y][24:] = end[y]
+        tw, th, _ = text_bitmap(text)
+        place_text(buf, text, max(0, (24 - tw) // 2), 1 if th < 8 else 0, 0)
+        for tid, tile in zip(tids, slice_tiles(buf, 0, n)):
+            put(offset(tid), tile)
+        put(cells, bytes(tids + (0x24,) * (4 - n)), bytes.fromhex(old))
+
+
+# ---------------------------------------------------------------------------
+# Shop item screen heading
+# ---------------------------------------------------------------------------
+
+def patch_shop(put, src):
+    def offset(tid):
+        return 0x339e5c + tid * 16
+
+    # "Select Item": white with a dark outline (0) on wood (2), two tile rows.
+    # The first two pixel columns are the board's edge.
+    rows = [range(0x45, 0x4d), range(0x55, 0x5d)]
+    buf = canvas(64, 16)
+    for r, tids in enumerate(rows):
+        for c, tid in enumerate(tids):
+            for y, line in enumerate(decode_tile(src[offset(tid):offset(tid) + 16])):
+                buf[r * 8 + y][c * 8:c * 8 + 8] = line
+    for y in range(10):
+        buf[y][2:] = [2] * 62
+    mask = text_bitmap('Select Item')
+    draw_mask(buf, 5, 0, outline_mask(mask), 0)
+    draw_mask(buf, 6, 1, mask, 3)
+    for r, tids in enumerate(rows):
+        for tid, tile in zip(tids, slice_tiles(buf[r * 8:r * 8 + 8], 0, 8)):
+            put(offset(tid), tile)
+
+    # "Money": dark on the white counter plate.
+    buf = canvas(32, 8, 3)
+    place_text(buf, 'Money', 2, 0, 0)
+    for tid, tile in zip(range(0x1a, 0x1e), slice_tiles(buf, 0, 4)):
+        put(offset(tid), tile)
+
+
+# ---------------------------------------------------------------------------
+# Town-map place names (six 8x16 sprites each)
+# ---------------------------------------------------------------------------
+
+def patch_town(put, src):
+    # Index 1 is the outline, 3 the lettering and 2 the splash behind it.
+    for base, text in ((0x354c9, 'Castle'), (0x35589, 'Shop'),
+                       (0x356c9, 'Outside'), (0x35789, 'Ranch')):
+        buf = canvas(48, 16)
+        for k in range(12):
+            px = decode_tile(src[base + k * 16:base + k * 16 + 16])
+            for y in range(8):
+                for x in range(8):
+                    v, yy = px[y][x], (k % 2) * 8 + y
+                    # Remove the kana, continuing the splash where it was hidden.
+                    buf[yy][k // 2 * 8 + x] = 2 if v == 2 or (v and yy >= 9) else 0
+        mask = text_bitmap(text)
+        tw, th, _ = mask
+        x, y = (48 - tw) // 2, 4
+        draw_mask(buf, x - 1, y - 1, outline_mask(mask), 1)
+        draw_mask(buf, x, y, mask, 3)
+        for k in range(12):
+            top = (k % 2) * 8
+            put(base + k * 16, encode_tile(
+                [row[k // 2 * 8:k // 2 * 8 + 8] for row in buf[top:top + 8]]))
+
+
+def patch_level(put, src):
+    # Market level box outside town: index 3 on 0, before the drawn number.
+    buf = canvas(24, 8, 0)
+    centered_text(buf, 'Level', 0, 24, 3)
+    for k, tile in enumerate(slice_tiles(buf, 0, 3)):
+        put(0x34dcc + k * 16, tile)
 
 
 def install(put, src):
@@ -614,3 +730,7 @@ def install(put, src):
     patch_save(put, src)
     patch_ranking(put, src)
     patch_guide(put, src)
+    patch_training(put, src)
+    patch_shop(put, src)
+    patch_town(put, src)
+    patch_level(put, src)
