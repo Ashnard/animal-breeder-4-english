@@ -1,6 +1,6 @@
 # Animal Breeder 4 synopsis
 
-The setting is Animania, a fairy-tale land where people raise and combine animals called Animals. The old Queen announces that the crown will pass to the greatest Animal Breeder. Her test is to complete the 128-entry Animal Encyclopedia. The player is a young Breeder working through the Queen's tests, Auditions, town shops, the Animal Shop, the castle exchange/fusion rites, and the ranch.
+The setting is Animania, a fairy-tale land where people raise and combine animals called Animals. The old Queen announces that the crown will pass to the greatest Animal Breeder. Her test is to complete the 128-entry Animal Encyclopedia. The player is a young Breeder working through the Queen's tests, Auditions, town shops, the Animal Shop, the castle trade/fusion rites, and the ranch.
 
 ## Main characters
 

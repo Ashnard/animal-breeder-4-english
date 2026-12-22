@@ -4,7 +4,7 @@ All ROM offsets are hexadecimal file offsets unless banked. The game is CGB-only
 
 | Screen | Source | Treatment |
 |---|---|---|
-| Title | 3F8C98, six rows of six 2bpp tiles with 100 hex byte stride | Replace sign text only. Preserve title logo and surrounding scenery. |
+| Title | 3F8C98, six rows of six 2bpp tiles with 100 hex byte stride | Sign text. The logo is covered under [Whole pictures](#whole-pictures). |
 | Player setup | Bank 0B, maps 2DEF5 and 2DDDB, 20×7 attributes followed by tile IDs | English prompt and choice tiles in VBK 1 slots 40–6F. |
 | Animal naming | Map 2E00F | Type and Name labels. Species name uses the translated table (see below). |
 | Naming highlights | 2DBBF and 2DC7F, Hira/Kana at 2D9BF and 2DA3F | 8×16 OBJ pairs. Boy shares the first and last two columns with Girl. |
@@ -34,6 +34,24 @@ These labels are pre-rendered 2bpp tiles/maps rather than streams handled by the
 | Town signs | `Castle`, `Shop`, `Outside`, `Ranch` | 48×16 px sprites at `354C9`, `35589`, `356C9`, `35789` |
 
 The frame/background art around each label is preserved; shared strip tiles are either rewritten in place or remapped to slots free across both animal data pages (the two pages share bank 17 tile data, so new IDs are allocated only after accounting for both tilemaps). Dynamic value strings are drawn into VRAM bank 1 using a 16-tile-wide sheet grid; overflowing a field wraps to the next grid row and can share tile slots with another field. The status field is four tiles wide, so its terms must stay within 32 px (`Lively`, `Healthy`, `Tired`, `Weary`, `Sick`) or they wrap into the tile slot used by the growth value. The animal shop loads the same bank 17 block and draws its portrait frame with `$05-$09`, so those tiles must keep the original art.
+
+## Whole pictures
+
+`tools/graphics_scenes.py` redraws lettering that is part of a larger picture. Sheets are `x y w h`, `w*h` tiles, then palettes; maps are `w h`, attributes, then tile numbers. `repaint` renders a map, changes it, and stores the changed cells in tiles that only the Japanese lettering used. The build stops if a screen runs out of tiles. `tools/lettering.py` draws the brush letters.
+
+| Screen | Sheet and map | Notes |
+|---|---|---|
+| Title logo | FE:4294, FE:58F8 rows 14–22 | The 4 is a sprite and stays. Castle roofs and the copyright line begin in the logo's last row. |
+| Game Boy Color only | CF:410E, CF:4D25 (no attributes) | Shown on an original Game Boy. The sheet holds 192 tiles. |
+| Credits | 13:416D and 13:51BA, maps 13:59FE–6DBC | Names were already in capitals. |
+| Audition schedule | 19:43FF, 19:4A43 | The week number moves from column 5 to 3 (19:416D, 41D4, 423B). |
+| Audition letter | 19:4E32, 19:5B6D | The player's name moves from column 2 to 5 (19:4D86). |
+| Audition hall | FD:592F, FD:64CA | The job name above the line is text. |
+| Exam board | 11:6837, cards 11:6F7B–6FBD | Cards are now 10×1 at (2, 5) instead of 2×5 at (13, 2) (11:4750, 49E2). |
+| Link menu | 0F:4000, 0F:52A4; selected buttons are sprites at 0F:4C7F | |
+| Unreferenced | 0F:453B, FD:592F, 9A:677D | Leftover messages, translated in place. No map was found that shows them. |
+
+To view one of these, write its scene number to C642 from the ranch: 21 hall, 24 exam, 25 schedule, 26 letter, 28 credits, 1A link. The schedule and letter then halt the emulator, on the Japanese ROM too, because the audition data they expect is missing.
 
 ## Keyboard
 
