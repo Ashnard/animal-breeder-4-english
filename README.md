@@ -26,9 +26,9 @@ If the patcher reports a wrong checksum, your ROM isn't the clean Japanese versi
 | | Japanese original | Patched v1.0-rc4 |
 |---|---|---|
 | Size | 4,194,304 bytes | 4,194,304 bytes |
-| CRC32 | `83D838C3` | `3B690FF4` |
-| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `DD257360F1FFBF0618C0BBC33CF702EC` |
-| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `56ebbe7d697b97e066e7e08cbd52189e544c1af6` |
+| CRC32 | `83D838C3` | `176938B3` |
+| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `B162A40F8A3B1D072C96A2371AF13F97` |
+| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `cb97f3c451a2940e01ed10c0e06272d620e57da6` |
 
 When naming your character, press Start to jump to OK and Select to switch between Latin letters, hiragana and katakana.
 

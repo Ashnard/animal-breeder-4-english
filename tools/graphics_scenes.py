@@ -4,10 +4,11 @@ These screens are one tile sheet plus one or more maps. repaint() draws a
 screen into a pixel buffer, lets a function change it, and stores the cells that
 changed, reusing the tiles that only the Japanese text needed.
 """
+from math import cos, radians, sin
 from font import COLUMNS
 from graphics_labels import (canvas, decode_tile, draw_mask, encode_tile,
                              place_text, slice_tiles, text_bitmap)
-from lettering import outlined, paint, place
+from lettering import fill_specks, outlined, paint, place, relief
 
 
 def at(bank, address):
@@ -102,34 +103,51 @@ def erase(buf, x0, y0, x1, y1, value):
 # Title logo, in colour and for the "Game Boy Color only" screen
 # ---------------------------------------------------------------------------
 
-LOGO = ((2.9, [('A', 6, 11, 15, 22, -3), ('N', 31, 12, 12, 21, 3), ('I', 53, 11, 1, 21, 0),
-               ('M', 64, 12, 16, 21, -2), ('A', 90, 11, 15, 22, 3), ('L', 113, 12, 8, 20, 0)]),
-        (2.2, [('B', 13, 43, 8, 21, -2), ('R', 28, 44, 8, 20, 2), ('E', 43, 43, 7, 20, -2),
-               ('E', 57, 44, 7, 20, 2), ('D', 71, 43, 8, 21, -2), ('E', 86, 44, 7, 20, 2),
-               ('R', 100, 43, 8, 21, 0)]))
+LOGO_TOP = [('A', 9, 8, 14, 21, -4), ('N', 33, 7, 12.5, 21, 3), ('I', 55.5, 8, .1, 21, 0),
+            ('M', 66, 7, 16, 21, -2), ('A', 92, 8, 14, 21, 4), ('L', 116, 7, 9, 21, -3)]
+LOGO_BOTTOM = [('B', 12.5, 42.6, 9, 18.4, -2), ('R', 29.2, 43.4, 9, 18.4, 2), ('E', 45.9, 42.6, 7.5, 18.4, -2),
+               ('E', 61.1, 43.4, 7.5, 18.4, 2), ('D', 76.3, 42.6, 9.5, 18.4, -2), ('E', 93.5, 43.4, 7.5, 18.4, 2),
+               ('R', 108.7, 42.6, 9, 18.4, -2)]
+FOUR_AT = 125, 23       # screen position of the 32x48 sprite once it lands
 
 
-def logo_shade(x, y):
-    """The original's fade: 2 to 1 to 0 on the first line, 2 to 1 on the second."""
-    checker = (x + y) & 1
-    if y < 18:
-        return 2
-    if y < 27:
-        return 1 + checker
-    if y < 34:
-        return 1
-    if y < 40:
-        return 1 if y & 1 or checker else 0
-    if y < 50:
-        return 2
-    return 1 + checker if y < 56 else 1
+def fade(a, b, high=2, low=1):
+    """Dither from high to low between rows a and b."""
+    def shade(x, y):
+        middle = (a + b) / 2
+        if y < a or y >= b:
+            return high if y < a else low
+        if middle - 1 <= y < middle + 1:
+            return high if x + y & 1 else low
+        sparse = x & 1 and (y & 1) ^ (x >> 1 & 1)
+        return (low if sparse else high) if y < middle else (high if sparse else low)
+    return shade
 
 
-def logo(shade=logo_shade):
-    buf = [[None] * 128 for _ in range(72)]
-    for brush, letters in LOGO:
-        for letter, x, y, w, h, tilt in letters:
-            paint(buf, place(letter, x, y, w, h, tilt), outlined(brush, 2, shade, 3))
+def logo():
+    buf = [[None] * 160 for _ in range(72)]
+    relief(buf, LOGO_TOP, 3.2, fade(16, 23), shine=0)
+    relief(buf, LOGO_BOTTOM, 2.5, lambda x, y: 2 if y < 52 else 1 if y > 53 else 1 + (x + y & 1), shine=0)
+    fill_specks(buf, 16, 3)
+    return buf
+
+
+def four():
+    """The resting 4; the sprite palette has orange at 1 and yellow at 2."""
+    buf = [[None] * 32 for _ in range(48)]
+    relief(buf, [('4', 5.7, 5.5, 20.3, 35, 0)], 3.3, fade(24, 34.6))
+    return buf
+
+
+def spinning_four(angle, left, top):
+    """The 4 in flight, 40x48, turned by angle; the fade turns with it."""
+    buf = [[None] * 40 for _ in range(48)]
+    a = radians(angle)
+
+    def shade(x, y):
+        along = (y - top - 13.5) * cos(a) - (x - left - 8.5) * sin(a)
+        return 2 if along < 2 else 1 if along >= 7 else 1 + (x + y & 1)
+    relief(buf, [('4', left, top, 17, 27, angle)], 2.8, shade, drop=0)
     return buf
 
 
@@ -148,13 +166,79 @@ def patch_title(put, src):
             erase(buf, 16, y, 128 if y < 176 else 120, y + 1, 0)
         for x, y in roofs:
             buf[y][x] = 1
-        overlay(buf, logo(), 0, 14 * 8)
+        art = logo()
+        for row in art[64:]:
+            row[:8] = [None] * 8        # the tree's cell has another palette
+        overlay(buf, art, 0, 14 * 8)
+
+    # The second sheet gains two rows of tiles that the screen never loaded.
+    old, new = at(0xfe, 0x52e1), at(0xfe, 0x77a0)
+    x, y, w, h = src[old:old + 4]
+    tiles, tail = src[old + 4:old + 4 + w * h * 16], src[old + 4 + w * h * 16:at(0xfe, 0x58f8)]
+    put(at(0xfe, 0x405d), b'\x01\xa0\x77', b'\x01\xe1\x52')
+    grown = bytearray(src)
+    grown[new:new + 4 + w * (h + 2) * 16 + len(tail)] = bytes([x, y, w, h + 2]) + tiles + bytes(w * 32) + tail
 
     # Never shown by the title, checked by watching every map it uses.
     spare = [(0, t) for t in (0xed, 0xfd, 0x0f, 0x10, 0x11, 0x1d, 0x1e, 0x1f, 0x66,
                               0x6b, 0x6c, 0x6d, 0x76, 0x7a, 0x7b, 0x7c, 0x7d)]
-    repaint(put, src, [(at(0xfe, 0x4294), 0), (at(0xfe, 0x52e1), 1)],
+    spare += [(1, t) for t in range(0x60, 0x80)]
+    size = 4 + w * (h + 2) * 16 + len(tail)
+
+    def put_grown(offset, data):
+        if new <= offset < new + size:
+            grown[offset:offset + len(data)] = data
+        else:
+            put(offset, data)
+    repaint(put_grown, bytes(grown), [(at(0xfe, 0x4294), 0), (new, 1)],
             {at(0xfe, 0x58f8): painter}, spare=spare)
+    put(new, bytes(grown[new:new + size]), bytes(size))
+
+
+# The whale throws the 4 up: four turning frames, then the resting one. A frame
+# is a count, then tile, attributes, x and y of each 8x16 sprite. Every frame
+# appears at several heights, always listing its tiles in the same order.
+FOUR_TILES = 0x3faef0 - 0x80 * 16
+BLANK_TILE = 0x98
+SMALL_TILES = 0x3fa8f0 - 0x20 * 16
+FOUR_FRAMES = (
+    # first tile, number of sprites, first sprite's offset, angle, corner of the 4, tiles
+    (0x80, 11, 0, 60, (11, 4), '80 82 84 86 88 a0 a2 a4 a6 a8 20 22'),
+    (0x8a, 12, 0, 150, (11, 6), '8a 8c 8e 90 92 aa ac ae b0 b2 24 26'),
+    (0xe0, 12, 16, 240, (11, 6), 'e0 e2 e4 e6 e8 c0 c2 c4 c6 c8 94 96'),
+    (0xca, 12, 0, 330, (10, 6), 'ca cc ce ea ec ee f0 f2 b4 b6 d4 d6'),
+    (0x9a, 11, 0, None, None, '9a 9c 9e ba bc be da dc de b8 d8'),
+)
+
+
+def patch_four(put, src):
+    bank = src[at(0xfd, 0x4000):at(0xfd, 0x4000) + 0x4000]
+    for first, count, lead, angle, corner, tiles in FOUR_FRAMES:
+        art = four() if angle is None else spinning_four(angle, *corner)
+        cells = []
+        for y in range(0, 48, 16):
+            for x in range(0, len(art[0]), 8):
+                cell = [[v or 0 for v in row[x:x + 8]] for row in art[y:y + 16]]
+                if any(map(any, cell)):
+                    cells.append((x, y, encode_tile(cell[:8]) + encode_tile(cell[8:])))
+        tiles = bytes.fromhex(tiles)
+        if len(cells) > min(count, len(tiles)):
+            raise ValueError(f'the 4 at {angle}: {len(cells)} sprites')
+        for tile, (_, _, data) in zip(tiles, cells):
+            put(FOUR_TILES + tile * 16 if tile >= 0x80 else SMALL_TILES + tile * 16, data)
+        found = 0
+        for o in range(len(bank) - 1 - count * 4):
+            old = bank[o + 1:o + 1 + count * 4]
+            if bank[o] != count or old[0] != first or set(old[1::4]) != {0x0a}:
+                continue
+            x0, y0 = (56, old[3] - lead) if angle is not None else (FOUR_AT[0] - 56, old[3] + FOUR_AT[1] - 28)
+            record = b''.join(bytes([t, 0x0a, x0 + x, y0 + y & 0xff]) for t, (x, y, _) in zip(tiles, cells))
+            # The game finds a frame by walking the ones before it: keep the count.
+            record += bytes([BLANK_TILE, 0x0a, x0, y0 & 0xff]) * (count - len(cells))
+            put(at(0xfd, 0x4001) + o, record)
+            found += 1
+        if not found:
+            raise ValueError(f'no frames for tile {first:#x}')
 
 
 def patch_gbc_only(put, src):
@@ -166,32 +250,17 @@ def patch_gbc_only(put, src):
         for y, row in enumerate(decode_tile(src[o:o + 16])):
             old[k // 20 * 8 + y][k % 20 * 8:k % 20 * 8 + 8] = row
 
-    # Keep the 4: everything right of the last gap before it. Where the kana
-    # touch it, follow the slope of its edge.
-    edge = {}
-    outside = {(0, y) for y in range(144)}
-    todo = list(outside)
-    while todo:
-        x, y = todo.pop()
-        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if 0 <= n[0] < 160 and 0 <= n[1] < 144 and n not in outside and not old[n[1]][n[0]]:
-                outside.add(n)
-                todo.append(n)
-    for y in range(34, 82):
-        limit = 124 if y < 70 else 128
-        edge[y] = 1 + max(x for x in range(limit) if (x, y) in outside)
-    for y in range(56, 64):
-        edge[y] = 114 - (y - 55) // 2
-
     buf = canvas(160, 144)
-    copyright_rows = [row[:] for row in old[76:84]]
     # The greys run the other way on the second line.
-    shades = {0: 0, 1: 2, 2: 1, 3: 3}
-    overlay(buf, logo(lambda x, y: logo_shade(x, y) if y < 40 else shades[logo_shade(x, y)]), 0, 6)
-    for y, x0 in edge.items():
-        buf[y][x0:] = old[y][x0:]
-    for y, row in enumerate(copyright_rows):
-        buf[76 + y][:edge[76]] = row[:edge[76]]
+    greys = {None: None, 0: 0, 1: 2, 2: 1, 3: 3}
+    art = logo()
+    overlay(buf, art[:40], 0, 2)
+    overlay(buf, [[greys[v] for v in row] for row in art[40:]], 0, 42)
+    overlay(buf, [[greys[v] for v in row] for row in four()], FOUR_AT[0], FOUR_AT[1] + 2)
+    for y in range(76, 84):
+        for x, v in enumerate(old[y][:118]):
+            if v:
+                buf[y][x] = v
     # "Game Boy Color" starts at the same offset in a tile both times, to share.
     place_text(buf, 'This cartridge is for', 38, 97, 3)
     place_text(buf, 'Game Boy Color only.', 36, 113, 3)
@@ -204,9 +273,12 @@ def patch_gbc_only(put, src):
             if tile not in data:
                 data.append(tile)
             ids.append(data.index(tile) + 0x80 & 0xff)
-    if len(data) > 192:
+    if len(data) > 224:
         raise ValueError(f'Game Boy Color only screen: {len(data)} tiles')
-    put(sheet + 4, b''.join(data))
+    # The game loads 12 rows of 16 tiles; a moved copy of the sheet has 14.
+    put(at(0xcf, 0x401f), b'\x90\x4e', b'\x0e\x41')
+    moved = src[sheet:sheet + 3] + bytes([14]) + b''.join(data).ljust(224 * 16, b'\0')
+    put(at(0xcf, 0x4e90), moved, bytes(len(moved)))
     put(table + 2, bytes(ids))
 
 
@@ -459,6 +531,7 @@ def patch_select(put, src):
 
 def install(put, src):
     patch_title(put, src)
+    patch_four(put, src)
     patch_gbc_only(put, src)
     patch_credits(put, src)
     patch_schedule(put, src)

@@ -9,7 +9,7 @@ See also [current scope](status.md), [project decisions](decisions.md), [text en
 | Story, dialogue and events | Translated | All 2,014 extracted text streams are linked into the build. The whole script has been checked once against the Japanese; an independent human review is still pending. |
 | Menus, items, help and status text | Translated | Includes all 128 species names in both the naming and data-sheet fields. Status terms fit the four-tile field. |
 | Tile-drawn UI graphics | Redrawn | Title-menu sign, HUD/bottom bar, animal status/profile labels, save and ranking labels, guide counter, training results, shop heading, market level and town-map signs use the dialogue letters. |
-| Title logo | Redrawn | "ANIMAL BREEDER" in the original's outlined, fading brush style, in colour and on the "Game Boy Color only" screen. |
+| Title logo | Redrawn | "ANIMAL BREEDER 4" in rounded letters with the original's colours, a glint and a drop shadow, in colour and on the "Game Boy Color only" screen. The spinning 4 is redrawn too. |
 | Pictures with lettering | Redrawn | Audition schedule, letter and hall, exam board, link menu and credits; see [graphics](re/graphics.md). |
 | Name entry layouts | Preserved | Latin layout opens by default; the original Hiragana and Katakana layouts remain selectable. |
 | Habitat names, town help and exam questions | Translated | Habitat pages checked in the emulator; exam and most help pages not yet seen in-game. |

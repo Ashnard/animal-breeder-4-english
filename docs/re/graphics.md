@@ -41,8 +41,9 @@ The frame/background art around each label is preserved; shared strip tiles are 
 
 | Screen | Sheet and map | Notes |
 |---|---|---|
-| Title logo | FE:4294, FE:58F8 rows 14–22 | The 4 is a sprite and stays. Castle roofs and the copyright line begin in the logo's last row. |
-| Game Boy Color only | CF:410E, CF:4D25 (no attributes) | Shown on an original Game Boy. The sheet holds 192 tiles. |
+| Title logo | FE:4294, FE:58F8 rows 14–22 | The second tile sheet FE:52E1 moves to FE:77A0 with two more rows, for 32 bank 1 tiles the screen never used. Castle roofs and the copyright line begin in the logo's last row. |
+| Title 4 | sprites at FD:52F8–5597 (turning), FD:55F8 and FD:566E (resting); tiles in 3FAEF0 and 3FA8F0 | Four turning frames of 11–12 8x16 sprites at four heights, then the resting one. The game walks the records, so counts must not change; spare sprites use blank tile 98. |
+| Game Boy Color only | CF:410E, CF:4D25 (no attributes) | Shown on an original Game Boy. The sheet moves to CF:4E90 and grows from 192 to 224 tiles. |
 | Credits | 13:416D and 13:51BA, maps 13:59FE–6DBC | Names were already in capitals. |
 | Audition schedule | 19:43FF, 19:4A43 | The week number moves from column 5 to 3 (19:416D, 41D4, 423B). |
 | Audition letter | 19:4E32, 19:5B6D | The player's name moves from column 2 to 5 (19:4D86). |

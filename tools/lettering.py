@@ -10,6 +10,7 @@ def arc(cx, cy, rx, ry, a, b, n=16):
 
 # Strokes on a unit box: x 0..1 is the letter's width, y 0..1 its height.
 LETTERS = {
+    '4': [[(.75, 1), (.75, 0), (.71, 0), (0, .66), (0, .7), (1, .7)]],
     'A': [[(0, 1), (.42, .08), (.5, 0), (.58, .08), (1, 1)], [(.16, .72), (.84, .72)]],
     'B': [[(0, 0), (0, 1)],
           [(0, 0), (.5, 0)] + arc(.5, .24, .42, .24, -90, 90) + [(0, .48)],
@@ -70,3 +71,54 @@ def paint(buf, strokes, ink):
 def outlined(brush, edge, fill, outline):
     """Ink for a filled stroke with an outline around it."""
     return lambda d, x, y: fill(x, y) if d <= brush else outline if d <= brush + edge else None
+
+
+def relief(buf, glyphs, brush, shade, edge=2, drop=2, shine=None):
+    """Letters with an outline, a drop shadow and a glint on the top left.
+
+    glyphs are place() arguments; 3 is the outline colour, shine the glint's.
+    """
+    height, width = len(buf), len(buf[0])
+    fields = []
+    for glyph in glyphs:
+        strokes = place(*glyph)
+        fields.append([[distance(x + .5, y + .5, strokes) for x in range(width)] for y in range(height)])
+    for d in fields:
+        for y in range(height):
+            for x in range(width):
+                if any(y >= k and x >= k and d[y - k][x - k] <= brush + edge for k in range(drop + 1)):
+                    buf[y][x] = 3
+    for d, (_, left, top, w, h, *_) in zip(fields, glyphs):
+        rim = brush - 1
+        for y in range(height):
+            for x in range(width):
+                if d[y][x] > brush + 1.2:
+                    continue
+                lit = (shine is not None and x and y and d[y][x] <= rim < d[y - 1][x - 1]
+                       and y < top + h * .36 and x < left + w * .55 + 1)
+                buf[y][x] = 3 if d[y][x] > brush else shine if lit else shade(x, y)
+    for y in range(1, height - 1):
+        for x in range(1, width - 1):   # a glint of one pixel is only noise
+            if buf[y][x] == shine is not None and not any(
+                    buf[y + j][x + i] == shine for j in (-1, 0, 1) for i in (-1, 0, 1) if i or j):
+                buf[y][x] = shade(x, y)
+
+
+def fill_specks(buf, size, value):
+    """Fill gaps of fewer than size pixels between letters."""
+    height, width = len(buf), len(buf[0])
+    seen = set()
+    for y0 in range(height):
+        for x0 in range(width):
+            if buf[y0][x0] is not None or (x0, y0) in seen:
+                continue
+            gap = [(x0, y0)]
+            seen.add(gap[0])
+            for x, y in gap:
+                for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= n[0] < width and 0 <= n[1] < height and n not in seen and buf[n[1]][n[0]] is None:
+                        seen.add(n)
+                        gap.append(n)
+            if len(gap) < size:
+                for x, y in gap:
+                    buf[y][x] = value

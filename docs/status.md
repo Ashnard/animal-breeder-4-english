@@ -1,6 +1,6 @@
 # Status · v1.0-rc4
 
-The build has SHA-1 `56ebbe7d697b97e066e7e08cbd52189e544c1af6`.
+The build has SHA-1 `cb97f3c451a2940e01ed10c0e06272d620e57da6`.
 
 ## Done
 
