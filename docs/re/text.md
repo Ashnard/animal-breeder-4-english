@@ -74,6 +74,14 @@ The old renderer at `3CD0` still serves native glyphs, bank-FF opening descripto
 
 Static control tables (`70/40/80/90/A0/B0`) are relocated by `install_control_tables` into bank-0 free space after the renderer, and the `LD HL,<old>` bank-0 references are patched. `controls.json` supplies their English strings. Runtime tables (`50`/`C0`/`D0`) and numeric formatting (`60`) remain in WRAM and are preserved by the linker; native glyphs from those buffers continue through the old path.
 
+## Names and numbers
+
+The game stores names as native letter codes and prints one per tile. `tools/vwf.py` hooks controls `C0`, `D0`, `50` and `60` so `compose()` (bank FF, `6600`) turns the letters into renderer records in `C1D8`, with `C1CE` counting tiles instead of letters. Text containing kana stays native. The six calls that print a name straight from WRAM (`NAME_CALLS`) pass bank `FE`, which selects the same path.
+
+After each tile the renderer stores in `C1FB` how many blank pixels follow the text. The next tile on the line moves left by that amount, so inserted words leave no gap. A stream that is followed by a control keeps the blank column after its last letter (`joined` in `tools/general.py`). Native tiles reset the value.
+
+`python -X utf8 tools/names_qa.py` renders the whole script with several names and numbers in a diagnostic ROM and compares every pixel. It also reports lines that no longer fit.
+
 ## Marker and cold-boot checks
 
 `tools/marker.py` builds `work/marker.gbc` by replacing all 1,896 event/call-referenced streams with unique two-character markers (same-bank `ptr16` and `far16` streams are skipped). Each marker is at most 16px wide (fits the narrowest 2-tile box) and is written through the general linker into 8 descriptor banks / 2,032 records; `work/marker_map.tsv` records the mapping.

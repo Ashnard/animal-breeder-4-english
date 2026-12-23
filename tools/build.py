@@ -7,8 +7,10 @@ import general
 import graphics_labels
 import graphics_scenes
 import json
+import string
+import struct
 import bps
-from font import label, sign, encode, decode
+from font import label, sign, encode, decode, WIDE_DIGITS
 
 ROOT=check_rom.ROOT
 SOURCE=ROOT/'rom/Animal Breeder 4 (Japan).gbc'
@@ -18,8 +20,10 @@ SIGN=0x3f8c98
 def graphics(put,src):
     for y,row in enumerate(sign(src[SIGN:SIGN+1536],['New Game','Continue','Link'])):
         put(SIGN+y*256,row)
-    # Widen the one-line food menu box 6 from 2 to 3 tiles for "Meat". "Save"
-    # needs no patch: the game already draws that label as 2 tiles + 1 tile.
+    # "Meat" needs three tiles where the food menu has two (0E, 0F). Tile 10
+    # belongs to the speaker's portrait, so take 0D from "Veg", which needs two.
+    put(0x31d4,b'\x02',b'\x03')
+    put(0x31f3,b'\x0d',b'\x0e')
     put(0x31f6,b'\x03',b'\x02')
 
     # Both bank $0B initializers run with LCD off. Load a 16x3 sheet, select
@@ -42,11 +46,12 @@ def graphics(put,src):
         put(0x2e604+(tile-0x40)*16,label(text,n,bg,0))
         put(addr,bytes(range(tile,tile+n)))
         if bg==3: put(addr-140,bytes([14])*n)
-    for o,s in [(0x2d726,'Hira'),(0x2d756,'Kana'),(0x2d7d6,'ABC')]:
+    for o,s in [(0x2d726,'Hira'),(0x2d756,'Kana'),(0x2d7d6,'ABC'),(0x2d806,'OK')]:
         put(o,label(s,3,2,0))
     # The bouncing selection is six 8x16 sprites. Only columns 1..3 differ.
     for s,dest,n in [('Girl',0x2dbbf,6),('Boy',0x2dc7f,6),
-                     ('Hira',0x2d9bf,4),('Kana',0x2da3f,4)]:
+                     ('Hira',0x2d9bf,4),('Kana',0x2da3f,4),
+                     ('ABC',0x2dabf,4),('OK',0x2db3f,4)]:
         base=0x2dbbf if s=='Boy' else dest
         pixels=[list(decode(src[o:o+32])) for o in range(base,base+n*32,32)]
         ink=decode(label(s,n,2,3))
@@ -59,6 +64,26 @@ def graphics(put,src):
                 pixels[x//8][8*y+x%8]=p
         if s=='Boy': pixels=pixels[1:4]
         put(dest,b''.join(encode(t[:64])+encode(t[64:]) for t in pixels))
+
+def input_letters(put):
+    # One letter per tile, for the naming screen and for live numbers: the
+    # native font, and the Latin keyboard's own copy in reading order.
+    letters=string.ascii_uppercase+string.ascii_lowercase
+    def cell(c,bg,ink):
+        if c not in string.digits: return label(c,1,bg,ink)
+        cols=bytes.fromhex(WIDE_DIGITS[int(c)]).ljust(6,b'\0')
+        return encode([ink if 1<=x<7 and y and cols[x-1]>>(y-1)&1 else bg for y in range(8) for x in range(8)])
+    for i,c in enumerate(string.digits+letters):
+        put(0x3fce4a+(0x2a+i)*16,cell(c,0,3))
+    tiles=[*range(0xc2,0xe0,2),*range(0xc1,0xe0,2),*range(0xe0,0x100,2),*range(0xe1,0xff,2)]
+    for tile,c in zip(tiles,letters+string.digits,strict=True):
+        put(0x2d2bf+(tile-0xc0)*16,cell(c,3,0))
+    # Names offered when the player leaves the field empty (ニマ and アル).
+    text=b''
+    for at,name,old in [(0x2c679,'Nima','7d 46'),(0x2c67b,'Al','83 46')]:
+        put(at,struct.pack('<H',0x6910+len(text)),bytes.fromhex(old))
+        text+=struct.pack(f'<{len(name)+1}H',*(0x34+letters.index(c) for c in name),0xf000)
+    put(0x2e910,text)
 
 def build():
     check_rom.check()
@@ -77,6 +102,7 @@ def build():
         spans.append((o,end))
         data[o:end]=b
     graphics(put,src)
+    input_letters(put)
     graphics_labels.install(put,src)
     graphics_scenes.install(put,src)
     vwf.install(put,src,json.loads((ROOT/'intro.json').read_text(encoding='utf8')))

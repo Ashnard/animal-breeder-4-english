@@ -55,7 +55,7 @@ def check():
     vram, wram = run_rom(path)
     d01c = wram[0x101c]
     phrase = 'girl' if d01c == 0 else 'boy'
-    want = chunk_tiles('Second ') + chunk_tiles(phrase) + chunk_tiles(' bank.')
+    want = chunk_tiles(f'Second {phrase} bank.')
     want = want.ljust(224, b'\0')
     got = vram[0x3400:0x3400 + 224]
     if got != want:

@@ -23,8 +23,12 @@ COLUMNS = {
     '-':'080808', ':':'24', '/':'20180601', '(':'1e21', ')':'211e', ';':'34', '%':'310c23',
     '&':'1a251a28', '+':'081c08', '=':'141414', '*':'0a040a', '$':'267f32', '@':'3e49553e', '#':'2a7f2a',
     '[':'3f21', ']':'213f',
-    '♡':'0e11214221110e', '☆':'0c74462146740c'  # the game's own glyphs $114 and $27
+    '♡':'0e11214221110e', '☆':'0c74462146740c',  # the game's own glyphs $114 and $27
+    '~':'100808101008',  # native-style, for typed names
 }
+# Six-pixel digits for fields that print one digit per tile.
+WIDE_DIGITS='1e212121211e 00223f20 223129292522 12212525251a 080c0a093f08 172525252519 1c2625252518 030131090503 1a252525251a 06292929190e'.split()
+
 def glyph(c):
     cols=bytes.fromhex(COLUMNS[c])
     return bytes([len(cols)+1]+[sum(((v>>y)&1)<<(7-x) for x,v in enumerate(cols)) for y in range(7)])

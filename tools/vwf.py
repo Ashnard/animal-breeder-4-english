@@ -2,6 +2,10 @@
 from font import COLUMNS,glyph,width
 import struct
 
+COMPOSE=0x6600
+# Calls that print a name straight from WRAM: (file offset of LD DE, box).
+NAME_CALLS=((0x8298,1),(0x29866,1),(0x542A3,0),(0x5848D,10),(0x58531,11),(0x5C1A5,1))
+
 def word(x):
     return struct.pack('<H',x)
 
@@ -35,8 +39,18 @@ def program():
     mark('normal')
     emit('fe 6e')
     jr('30','vwf')
+    emit('af ea fb c1')          # native cells keep the 8px grid
     emit('2e 00 c3 00 2c')       # native loop branches back to $2c00
     mark('vwf')
+    # C1FB holds the blank pixels left after the previous text on this line.
+    # Move this tile that far left, stepping back a cell when it is 8 or more.
+    emit('fa ca c1 b7')          # column 0 always starts flush
+    jr('28','flush')
+    emit('fa fb c1 fe 08')
+    jr('38','flush')
+    emit('d6 08 21 ca c1 35 f5 7b d6 10 5f 30 01 15 f1')
+    mark('flush')
+    emit('ea fb c1')
     emit('d5 21 00 00 e5 e5 e5 e5') # save DE and allocate eight zero rows
     emit('0a 03 5f')             # E = signed origin of first glyph
     mark('next')
@@ -65,11 +79,37 @@ def program():
     emit('c1 7b 82 5f fe 08')    # advance x by glyph width
     jr('38','next')
     mark('copy')
-    emit('f8 08 2a 56 5f f8 00 06 08') # restore DE, HL = buffer
+    emit('3e 08 93 30 01 af 57') # D = blank pixels after the last glyph
+    emit('21 fb c1 7e 4f 82 77') # C = shift for this tile, add D for the next
+    emit('f8 08 2a 56 5f 79 b7') # restore DE
+    jr('20','shifted')
+    emit('f8 00 06 08')          # HL = buffer
     mark('write')
     emit('2a cd cc 1d 12 13 cd cc 1d 12 13 05') # store both planes in HBlank
     jr('20','write')
+    mark('done')
     emit('e8 0a c3 10 2c')       # balance stack, rejoin bank restore
+
+    mark('shifted')              # OR the first C columns into the previous tile
+    emit('d5 7b d6 10 5f 30 01 15 f8 02 06 08')
+    mark('spill')
+    emit('2a c5 e5 6f 26 00')
+    mark('spill_bit')
+    emit('29 0d')
+    jr('20','spill_bit')
+    emit('44 e1')                # B = pixels that belong to the previous tile
+    emit('cd cc 1d 1a b0 cd cc 1d 12 13'*2)
+    emit('c1 05')
+    jr('20','spill')
+    emit('d1 f8 00 06 08')
+    mark('rest')
+    emit('2a c5')
+    mark('rest_bit')
+    emit('cb 27 0d')
+    jr('20','rest_bit')
+    emit('c1 cd cc 1d 12 13 cd cc 1d 12 13 05')
+    jr('20','rest')
+    jr('18','done')
 
     # Entry for general descriptor banks. BC holds (bank<<8)|slot and DE is
     # the VRAM destination. Each general bank contains 256 16-byte records at
@@ -92,6 +132,71 @@ def program():
     emit('f1 e5 42 4b 1e 10 cd 43 1d')
     emit('c3 e5 2b')             # resume original path at 2BE5
 
+    # Names live in WRAM as native letter codes. compose() in bank FF turns
+    # them into proportional records; carry means it cannot (kana, items).
+    mark('name_c0')              # player, control C0
+    emit('01 4f 29 21 0e d0')
+    jr('18','name')
+    mark('name_d0')              # pet, control D0
+    emit('01 15 29 21 bc d0')
+    jr('18','name')
+    mark('name_50')              # copied text, control 50
+    emit('01 b1 2b 21 e4 c1')
+    mark('name')
+    emit('c5')                   # native resume address
+    jp('cd','compose')
+    jr('38','name_native')
+    jr('28','name_end')
+    emit('cd 90 2c')             # DE = destination, BC = record
+    jp('c3','vwf')
+    mark('name_native')
+    jp('cd','unbank')
+    emit('d1 e5 fa ce c1 f5 d5 c9') # replay the displaced instructions
+    mark('name_end')
+    jp('cd','unbank')
+    emit('d1 c3 33 29')
+
+    # Control 60: the number C1D6 as text, without its leading spaces. It is
+    # written at C1D9, just ahead of the record that replaces it, so the byte
+    # it borrows from C1E4 is put back.
+    mark('number')
+    emit('fa d6 c1 5f fa d7 c1 57 01 d9 c1 fa e4 c1 67 e5 cd 5a 2d 21 d9 c1')
+    mark('blank')
+    emit('2a b6 23')
+    jr('28','blank')
+    emit('2b 2b')
+    jp('cd','compose')
+    emit('e1 f5 7c ea e4 c1 f1 e5')
+    jr('28','name_end')
+    emit('cd 90 2c')
+    jp('c3','vwf')
+
+    # Streams that are only a name in WRAM are called with bank FE.
+    mark('direct')
+    emit('c5 fa cc c1 fe fe')
+    jr('20','not_direct')
+    emit('60 69')
+    jp('cd','compose')
+    jr('38','direct_native')
+    jr('28','direct_end')
+    emit('e5 cd 90 2c')
+    jp('c3','vwf')
+    mark('direct_native')
+    jp('cd','unbank')
+    emit('af ea cc c1')
+    mark('not_direct')
+    emit('c3 c7 28')
+    mark('direct_end')
+    jp('cd','unbank')
+    emit('c1 c3 3e 2c')
+
+    mark('compose')
+    emit('cd 29 22 3e ff ea 35 c6 ea 00 20 af ea 00 30')
+    emit('c3')
+    code.extend(struct.pack('<H',COMPOSE))
+    mark('unbank')
+    emit('fa 36 c6 06 00 4f c5 cd 13 22 e8 02 cd 4d 22 c9')
+
     for (kind,pos),target in fixes.items():
         delta=labels[target]-(pos+1 if kind=='jr' else pos+2)
         if kind=='jr':
@@ -100,6 +205,105 @@ def program():
         else:
             code[pos:pos+2]=struct.pack('<H',0x3cd0+labels[target])
     return bytes(code),labels
+
+NAME_CODES={0x00:' ',0x11:'~',0x1D:'-',0x27:'☆',0x114:'♡',
+    **{0x2A+i:c for i,c in enumerate('0123456789')},
+    **{0x34+i:c for i,c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')}}
+
+def compose():
+    """Bank FF routine: HL = native words ending F000, C1CE = tile number.
+
+    Returns carry for text that must stay native, zero past the last tile, or
+    BC = a renderer record in C1D8 with C1CE advanced.
+    """
+    index={c:i for i,c in enumerate(COLUMNS)}
+    code=bytearray(); labels={}; fixes={}
+    def emit(s): code.extend(bytes.fromhex(s))
+    def mark(s): labels[s]=COMPOSE+len(code)
+    def jr(op,s): emit(op); fixes[len(code)]=(s,1); emit('00')
+    def call(s): emit('cd'); fixes[len(code)]=(s,2); emit('00 00')
+    emit('2a b6 2b 37 c8')       # leading space: a right-aligned number
+    emit('e5 16 00')             # D = total width
+    mark('measure')
+    call('letter')
+    jr('38','native')
+    emit('fe fe')
+    jr('28','measured')
+    call('glyph')
+    emit('82 57')
+    jr('18','measure')
+    mark('native')
+    emit('e1 c9')
+    mark('measured')
+    emit('e1 fa ce c1 87 87 87 5f ba')
+    jr('38','inside')
+    emit('af c9')
+    mark('inside')
+    emit('fa ce c1 3c ea ce c1 af 93 57 1e d9') # D = x in this tile, E = output
+    mark('next')
+    call('letter')
+    emit('fe fe')
+    jr('28','finish')
+    call('glyph')
+    emit('82 f5 cb 7f')          # keep the next x
+    jr('20','skip')
+    emit('b7')
+    jr('28','skip')
+    emit('3d')
+    jr('20','keep')
+    emit('23 7e 2b fe f0')       # only its blank column shows: keep if last
+    jr('20','skip')
+    mark('keep')
+    emit('cb 7a')
+    jr('20','visible')
+    emit('7a fe 08')
+    jr('30','beyond')
+    mark('visible')
+    emit('7b fe d9')
+    jr('20','store')
+    emit('7a ea d8 c1')
+    mark('store')
+    emit('e5 26 c1 6b 71 2c 70 2c 5d e1')
+    mark('skip')
+    emit('f1 57')
+    jr('18','next')
+    mark('beyond')
+    emit('f1')
+    mark('finish')
+    emit('26 c1 6b af 22 77 01 d8 c1 3c c9')
+    mark('letter')               # A = glyph number, FE at the end, or carry
+    emit('2a 4f 2a fe f0')
+    jr('20','high')
+    emit('3e fe b7 c9')
+    mark('high')
+    emit('b7')
+    jr('28','low')
+    emit('3d')
+    jr('20','bad')
+    emit('79 fe 14')
+    jr('20','bad')
+    emit(f'3e {index["♡"]:02x} b7 c9')
+    mark('low')
+    emit('79 fe 68')
+    jr('30','bad')
+    emit('e5 21')
+    fixes[len(code)]=('codes',2); emit('00 00')
+    emit('06 00 09 7e e1 fe ff')
+    jr('28','bad')
+    emit('b7 c9')
+    mark('bad')
+    emit('37 c9')
+    mark('glyph')                # BC = glyph record, A = advance
+    emit('e5 6f 26 00 29 29 29 01 00 62 09 44 4d 7e e1 c9')
+    mark('codes')
+    code.extend(index[NAME_CODES[i]] if i in NAME_CODES else 255 for i in range(0x68))
+    for pos,(s,n) in fixes.items():
+        if n==1:
+            delta=labels[s]-(COMPOSE+pos+1)
+            assert -128<=delta<=127,s
+            code[pos]=delta&255
+        else: code[pos:pos+2]=struct.pack('<H',labels[s])
+    return bytes(code)
 
 def renderer():
     return program()[0]
@@ -110,6 +314,14 @@ def install(put,src,pages):
     stub=0x3cd0+labels['stub']
     put(0x2bdd,bytes([0xc3,stub&255,stub>>8]),bytes.fromhex('e5 42 4b'))
     put(0x3cd0,code)
+    for at,name,old in [(0x294a,'name_c0','e5 fa ce'),(0x2910,'name_d0','e5 fa ce'),
+                        (0x2bac,'name_50','e5 fa ce'),(0x2b5c,'number','e5 fa ce'),(0x28c3,'direct','c5 fa cc')]:
+        put(at,b'\xc3'+word(0x3cd0+labels[name]),bytes.fromhex(old))
+    for at,box in NAME_CALLS:
+        assert src[at]==0x11 and src[at+2:at+6]==bytes([box,0xcd,0x45,0x28]),hex(at)
+        put(at+1,b'\xfe')
+    routine=compose()
+    put(0x3f8000+COMPOSE,routine,bytes(len(routine)))
     glyphs={c:0x6200+8*i for i,c in enumerate(COLUMNS)}
     put(0x3fe200,glyph_table())
     records={}

@@ -33,7 +33,7 @@ To check each commit, enable the hook with `git config core.hooksPath tools/hook
 To package this release locally as a BPS patch plus README zip:
 
 ```powershell
-python -X utf8 tools/release.py --version 1.0-rc3
+python -X utf8 tools/release.py --version 1.0-rc4
 ```
 
 ## Testing

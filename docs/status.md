@@ -1,14 +1,15 @@
-# Status · v1.0-rc3
+# Status · v1.0-rc4
 
-The build has SHA-1 `24998b072163122b14b004c0824ff9e1903848a3`.
+The build has SHA-1 `56ebbe7d697b97e066e7e08cbd52189e544c1af6`.
 
 ## Done
 
 - All 2,014 extracted text streams are translated and checked once against the Japanese.
 - All 128 species names fit the naming and data-sheet fields.
+- Typed names and numbers in sentences use the dialogue letters and spacing.
 - Tile-drawn labels, the title logo, the credits and all other pictures with lettering are redrawn in English; see [graphics](re/graphics.md).
 - The game's own ♡ (173 entries) and ☆ (210 entries) appear wherever the Japanese has them.
-- `identity.py`, `text.py`, `batches.py check`, `qa.py`, `general_qa.py`, `gameplay_qa.py` and `species_qa.py` pass in SameBoy 1.0.3 (CGB).
+- `identity.py`, `text.py`, `batches.py check`, `qa.py`, `general_qa.py`, `gameplay_qa.py`, `species_qa.py` and `names_qa.py` pass in SameBoy 1.0.3 (CGB).
 
 ## Seen in-game
 

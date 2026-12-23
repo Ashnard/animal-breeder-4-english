@@ -167,8 +167,12 @@ def chunk_tiles(s):
     return bytes(out)
 
 
-def encode_segment(seg, alloc, max_width=None):
-    """Encode one line/segment with no control tokens into descriptor IDs."""
+def encode_segment(seg, alloc, max_width=None, joined=False):
+    """Encode one line/segment with no control tokens into descriptor IDs.
+
+    joined keeps the blank column after the last letter, for text that
+    continues with an inserted word.
+    """
     if not seg:
         return []
     bad = [c for c in seg if c not in COLUMNS]
@@ -183,7 +187,7 @@ def encode_segment(seg, alloc, max_width=None):
         starts.append((x, c))
         x += glyph(c)[0]
     out = []
-    for left in range(0, w, 8):
+    for left in range(0, w + joined, 8):
         parts = [(i, c) for i, c in starts
                  if i < left + 8 and i + glyph(c)[0] > left]
         rec = bytes([(parts[0][0] - left) & 255])
@@ -196,33 +200,33 @@ def encode_segment(seg, alloc, max_width=None):
 
 _TOKEN = re.compile(r'\{([0-9A-Fa-f]{4})\}|\[([0-9A-Fa-f]{4})\]')
 
-def encode_stream(text, alloc, max_width=None):
+def encode_stream(text, alloc, max_width=None, joined=False):
     """Encode decoded text with {XXXX} controls into a relocated stream."""
     words = []
     pos = 0
     seg = []
 
-    def flush():
+    def flush(joined=False):
         if seg:
             s = ''.join(seg)
             if max_width is not None:
                 # Auto-wrap check is the caller's job for long paragraphs;
                 # a caller-provided limit gates explicit lines.
                 pass
-            words.extend(encode_segment(s, alloc, max_width))
+            words.extend(encode_segment(s, alloc, max_width, joined))
             seg.clear()
 
     for m in _TOKEN.finditer(text):
         seg.extend(text[pos:m.start()])
-        flush()
         wid = int(m.group(1) or m.group(2), 16)
+        flush(wid >> 8 not in (0xE0, 0xF0))
         words.append(wid)
         if wid == 0xF000:
             pos = m.end()
             break
         pos = m.end()
     seg.extend(text[pos:])
-    flush()
+    flush(joined)
     if not words or words[-1] != 0xF000:
         words.append(0xF000)
     return words
@@ -343,7 +347,7 @@ def install_control_tables(put, alloc, src, mapping, base=0x3E00):
         if old not in mapping:
             continue
         text = mapping[old]
-        words = encode_stream(text, alloc)
+        words = encode_stream(text, alloc, joined=True)
         raw = b''.join(word(w) for w in words)
         if pos + len(raw) > 0x4000:
             raise ValueError('control table area overflow')

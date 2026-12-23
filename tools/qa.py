@@ -4,7 +4,7 @@ from pathlib import Path
 from boot import boot
 from build import ROOT,OUT,SOURCE,build
 from debug_name import make
-from font import glyph,encode
+from font import glyph,encode,label
 from general import chunk_tiles, CONTROL_HIGH
 import re
 
@@ -29,7 +29,7 @@ def check():
     for scene,seq,typed in [('player',[5,6,7,8],11),('animal',[3,7,8,9],6)]:
         assert [dump(scene,i,'wram')[0x232] for i in seq]==[2,0,1,2]
         assert dump(scene,typed,'wram')[0x220:0x224]==bytes.fromhex('34 00 35 00')
-        assert dump(scene,typed)[0x3700:0x3720]==src[0x3fd18a:0x3fd1aa]
+        assert dump(scene,typed)[0x3700:0x3720]==label('A',1,0,3)+label('B',1,0,3)
         assert dump(scene,seq[0])[0x18e2:0x18f3]==dump(scene,seq[-1])[0x18e2:0x18f3]
     assert dump('player',3,'oam')[6]==0xa2
     assert dump('player',4,'oam')[6]==0xac
@@ -53,27 +53,27 @@ def check():
         raise AssertionError(('unexpected control in opening page',hex(w)))
     def expected_page(text):
         lines=[]
-        cur=b''
+        cur=''
         pos=0
         ended=False
         tok=re.compile(r'\{([0-9A-Fa-f]{4})\}')
         for m in tok.finditer(text):
             seg=text[pos:m.start()]
-            if seg: cur+=chunk_tiles(seg)
+            cur+=seg
             w=int(m.group(1),16)
             if w==0xE000:
-                lines.append(cur); cur=b''
+                lines.append(chunk_tiles(cur)); cur=''
             elif w==0xF000:
                 ended=True
                 break
             else:
-                cur+=chunk_tiles(ctl_phrase(w))
+                cur+=ctl_phrase(w)
             pos=m.end()
         if not ended:
             seg=text[pos:]
-            if seg: cur+=chunk_tiles(seg)
+            cur+=seg
         if cur:
-            lines.append(cur)
+            lines.append(chunk_tiles(cur))
         assert len(lines)<=3,(text,len(lines))
         return [line.ljust(224,b'\0') for line in lines]
     if all(k in trans for k in opening):
