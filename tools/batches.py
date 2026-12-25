@@ -14,6 +14,7 @@ def stream_map():
     return _streams
 
 def control_widths():
+    """Every width in pixels a control can take, with its trailing column."""
     global _controls
     if _controls is None:
         controls = json.loads((ROOT / 'controls.json').read_text(encoding='utf8'))
@@ -21,32 +22,52 @@ def control_widths():
         for hi, keys in {0x70: ('29c4', '29be'), 0x40: ('29be', '29c4'),
                          0x80: ('2a50', '2a54'), 0x90: ('2a9b', '2aab'),
                          0xA0: ('2af6', '2afe'), 0xB0: ('2b47', '2b4d')}.items():
-            widths[hi] = max((width(controls[k]) + 7) // 8 for k in keys)
-        for hi in (0x50, 0xC0, 0xD0):
-            widths[hi] = 6
-        widths[0x60] = 5  # number
+            widths[hi] = {width(controls[k]) + 1 for k in keys}
+        widths[0xC0] = widths[0xD0] = set(range(2, 41))  # six of all but the widest letters
+        widths[0x50] = set(range(8, 66))  # a species name fills eight tiles
+        widths[0x60] = set(range(4, 26))  # five digits
         _controls = widths
     return _controls
 
-def line_cells(s):
-    widths = control_widths()
-    total = 0
-    pos = 0
-    for m in CONTROL.finditer(s):
-        seg = s[pos:m.start()]
-        if seg:
-            total += (width(seg) + 7) // 8
-        w = int(m.group(1), 16)
-        if w != 0xE000:
-            total += widths.get(w >> 8, 2)
-        pos = m.end()
-    seg = s[pos:]
-    if seg:
-        total += (width(seg) + 7) // 8
-    return total
 
-def event_line_cells(en):
-    return [line_cells(x) for x in en.split('{E000}')]
+def line_tiles(s, runtime=None):
+    """The most tiles a line can take; runtime replaces the width of {5000}.
+
+    Every word and the text after it start in a tile of their own and are then
+    shifted left, so each takes as many tiles as it would alone.
+    """
+    widths = control_widths()
+    ends, most, pos = {0}, 0, 0
+    for m in [*CONTROL.finditer(s), None]:
+        part = s[pos:m.start() if m else len(s)]
+        if part:
+            w = width(part)
+            most = max(most, *(-(-x // 8) - (-(w + bool(m)) // 8) for x in ends))
+            ends = {x + w + 1 for x in ends}
+        if m is None:
+            return most
+        word = int(m.group(1), 16)
+        words = set(range(8, runtime + 1)) if runtime and word == 0x5000 else widths[word >> 8]
+        most = max(most, *(-(-x // 8) - (-(w - 1) // 8) for x in ends for w in words))
+        ends = {x + w for x in ends for w in words}
+        pos = m.end()
+
+
+# Streams where {5000} is a job or an illness (up to 80 px) and not a species.
+LONG_WORDS = {'3e0070', '3e01f0', '3e035f', '3e6134', '3e9e04', '3ea179', '3ea31f', '3ea407', '3ea4ca'}
+
+
+def field_width(idhex):
+    """The pixels a short field has room for, or None."""
+    off = int(idhex, 16)
+    if off in range(0x05C7E5, 0x05C80A):
+        return 40  # build on the data sheet
+    if off in range(0x05C82C, 0x05C83D):
+        return 24  # size on the data sheet
+    if off in range(0x3F6BB0, 0x3F6CC5):
+        return 80  # jobs, copied to {5000}
+    return None
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TL = ROOT / 'work/tl'
@@ -190,9 +211,12 @@ def check_batch(name, quiet=False):
             raise ValueError(f'{name}: {idhex}: line segment {seg!r} is {width(seg)}px > {limit}px')
         rec = stream_map().get(idhex)
         if rec and any(ref['kind'] in ('event03', 'event09') for ref in rec['refs']):
-            cells = event_line_cells(en)
+            cells = [line_tiles(x, 81 if idhex in LONG_WORDS else None) for x in en.replace('{F000}', '').split('{E000}')]
             if len(cells) > rows or max(cells) > cols:
                 raise ValueError(f'{name}: {idhex}: {cols}x{rows} box overflow: {cells} in {en!r}')
+        room = field_width(idhex)
+        if room and width(en) > room:
+            raise ValueError(f'{name}: {idhex}: {en!r} is {width(en)}px, field has {room}px')
     if not quiet:
         print(f'PASS {name}: {len(got)} streams')
 

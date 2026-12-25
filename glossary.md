@@ -51,7 +51,7 @@ Animal species use the names in `species.tsv`. Use ASCII punctuation supported b
 | たいしょう | Grand Prize |
 | とくべつしょう | Special Prize |
 | さんかしょう | Participation Prize |
-| 株力 | Popularity |
+| 体力 | Stamina |
 | ハート | Heart |
 | たいりょく | Stamina |
 | ちから | Strength |

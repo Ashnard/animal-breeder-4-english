@@ -1,6 +1,6 @@
 # Animal Breeder 4 · English translation
 
-Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The current version is **v1.0-rc4**, a release candidate.
+Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The current version is **v1.0-rc5**, a release candidate.
 
 ## Screenshots
 
@@ -15,7 +15,7 @@ Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The
 
 You need your own clean copy of the Japanese game. No ROM is included.
 
-1. Download the zip from [Releases](https://github.com/Ashnard/animal-breeder-4-english/releases) and unzip it to get `Animal_Breeder_4_EN_v1.0-rc4.bps`.
+1. Download the zip from [Releases](https://github.com/Ashnard/animal-breeder-4-english/releases) and unzip it to get `Animal_Breeder_4_EN_v1.0-rc5.bps`.
 2. Open [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in your browser, or use [Flips](https://github.com/Alcaro/Flips) on your computer.
 3. Choose your Japanese ROM as the original file and the `.bps` as the patch.
 4. Apply the patch and save the new `.gbc` file.
@@ -23,19 +23,19 @@ You need your own clean copy of the Japanese game. No ROM is included.
 
 If the patcher reports a wrong checksum, your ROM isn't the clean Japanese version. Compare it with these values:
 
-| | Japanese original | Patched v1.0-rc4 |
+| | Japanese original | Patched v1.0-rc5 |
 |---|---|---|
 | Size | 4,194,304 bytes | 4,194,304 bytes |
-| CRC32 | `83D838C3` | `176938B3` |
-| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `B162A40F8A3B1D072C96A2371AF13F97` |
-| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `cb97f3c451a2940e01ed10c0e06272d620e57da6` |
+| CRC32 | `83D838C3` | `A51C6946` |
+| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `5D23B48AB40FC16CC8EF6CA0468D7595` |
+| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `aec71667cc8638f252ce2303560043680dea9895` |
 
 When naming your character, press Start to jump to OK and Select to switch between Latin letters, hiragana and katakana.
 
 ## Known issues
 
 - Auditions, contests, exams, illness events and the endings are translated but haven't been played through in English.
-- Tested in the SameBoy emulator only, not on real hardware or flashcarts. Saves from v1.0-rc1 and v1.0-rc3 load in v1.0-rc4; saves from beta versions are untested.
+- Tested in the SameBoy emulator only, not on real hardware or flashcarts. Saves from v1.0-rc4 load in v1.0-rc5, and v1.0-rc4 loaded saves from v1.0-rc1 and v1.0-rc3. Saves from beta versions are untested.
 
 ## Credits
 

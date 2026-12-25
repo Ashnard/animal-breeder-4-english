@@ -16,7 +16,7 @@ Text is a stream of little-endian 16-bit words. Glyph words index the 2bpp 8×8 
 | `68`–`B7` | hiragana, same order as katakana shifted by `50` (e.g. `69`=あ, `72`=か, `96`=は, `B7`=ん) |
 | `B8`–`107` | katakana (`B8`=ァ, `B9`=ア, `C2`=カ, `107`=ン); list in `tools/species.py` |
 | `108`–`112` | special glyphs (unused in extracted streams) |
-| `113`–`12B` | kanji: `113`=?, `114`=♡, `115`=王, `116`=何, `117`=科, `118`=sweat drop (💦, not `!`), `119`=型, `11A`=月, `11B`=国, `11C`=今, `11D`=才, `11E`=子, `11F`=週, `120`=女, `121`=小, `122`=上, `123`=人, `124`=太, `125`=株, `126`=大, `127`=男, `128`=中, `129`=日, `12A`=年, `12B`=力 |
+| `113`–`12B` | kanji: `113`=?, `114`=♡, `115`=王, `116`=何, `117`=科, `118`=sweat drop (💦, not `!`), `119`=型, `11A`=月, `11B`=国, `11C`=今, `11D`=才, `11E`=子, `11F`=週, `120`=女, `121`=小, `122`=上, `123`=人, `124`=太, `125`=体, `126`=大, `127`=男, `128`=中, `129`=日, `12A`=年, `12B`=力 |
 
 `tools/text.py` holds the Unicode map and escapes unmapped glyphs as `[XXXX]` and controls as `{XXXX}`. Its `check` command round-trips every extracted stream through `decode_words`/`encode_text`.
 
