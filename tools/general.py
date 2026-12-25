@@ -5,21 +5,21 @@ from font import COLUMNS, glyph, width
 from vwf import glyph_table, word, program
 
 CONTROL_HIGH = {0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
-GLYPH_ADDR = {c: 0x7D00 + 8 * i for i, c in enumerate(COLUMNS)}
+GLYPH_ADDR = {c: 0x7C00 + 8 * i for i, c in enumerate(COLUMNS)}
 GLYPH_BYTES = glyph_table()
 RECORD_BYTES = 16
 ENCYCLOPEDIA = (0x3EEDB3, 0x3F6BB0)
 STREAM_START = 0x1000
-STREAM_END = 0x3D00
-GLYPH_OFFSET = 0x3D00  # CPU 7D00 inside a switchable bank
+STREAM_END = 0x3C00
+GLYPH_OFFSET = 0x3C00  # CPU 7C00 inside a switchable bank
 
 
 class Allocator:
     """Allocates descriptor records and relocated stream bytes in free banks.
 
     Each pool bank stores 256 descriptor records at CPU 4000..4FFF (file +0000)
-    and a copy of the proportional glyph table at CPU 7D00 (file +3D00).
-    Relocated streams use the unused CPU 5000..7CFF area (file +1000..3CFF).
+    and a copy of the proportional glyph table at CPU 7C00 (file +3C00).
+    Relocated streams use the unused CPU 5000..7BFF area (file +1000..3BFF).
     """
 
     def __init__(self, src, extra_files=None):
@@ -158,7 +158,7 @@ def chunk_tiles(s):
         for i, c in starts:
             if i < left + 8 and i + glyph(c)[0] > left:
                 advance, *bits = glyph(c)
-                for y, b in enumerate(bits, 1):
+                for y, b in enumerate(bits):
                     for k in range(advance - 1):
                         px = i + k - left
                         if 0 <= px < 8 and b & (128 >> k):
@@ -332,13 +332,13 @@ def patch_stream(data, rec, addr, bank, site_filter=None):
             data[bank_off] = bank
 
 CONTROL_TABLE_ADDRS = (
-    0x29BE, 0x29C4, 0x2A50, 0x2A54, 0x2A9B, 0x2AAB, 0x2AF6, 0x2AFE, 0x2B47, 0x2B4D,
+    0x29BE, 0x29C4, 0x2A50, 0x2A54, 0x2A9B, 0x2AAB, 0x2B47, 0x2B4D,
 )
 
 def install_control_tables(put, alloc, src, mapping, base=0x3E00):
-    """Relocate the engine's static control tables (70/80/90/A0/B0) to bank 0.
+    """Relocate the engine's static control tables (70/80/90/B0) to bank 0.
 
-    mapping maps the original ROM address to English text (or decoded text with
+    mapping maps the original ROM address to translated text (or decoded text with
     controls). Each table is encoded as a normal descriptor stream ending F000;
     the engine's LD HL,<old> references in bank 0 are redirected.
     """
@@ -368,4 +368,18 @@ def install_control_tables(put, alloc, src, mapping, base=0x3E00):
             raise ValueError(f'control table {old:04x} has no bank-0 reference')
         pos = (pos + len(raw) + 1) & ~1
     return pos
+
+
+def install_pairs(put, alloc, pairs, base):
+    """Write the A0nn word pairs: (feminine, masculine) pointers, then streams."""
+    raw = bytearray()
+    pointers = bytearray()
+    where = {}
+    for text in (t for pair in pairs for t in pair):
+        if text not in where:
+            where[text] = base + 4 * len(pairs) + len(raw)
+            raw += b''.join(word(w) for w in encode_stream(text, alloc, joined=True))
+        pointers += word(where[text])
+    put(base, bytes(pointers + raw), bytes(len(pointers) + len(raw)))
+    return base + len(pointers) + len(raw)
 

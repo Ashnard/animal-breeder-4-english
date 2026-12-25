@@ -1,5 +1,5 @@
 """Bank FF proportional renderer and page linker for the game's 16-bit text stream."""
-from font import COLUMNS,glyph,width
+from font import COLUMNS,glyph,record,width
 import struct
 
 COMPOSE=0x6600
@@ -11,7 +11,7 @@ def word(x):
 
 def glyph_table():
     """The shared 8-byte glyph records for every proportional character."""
-    return b''.join(map(glyph, COLUMNS))
+    return b''.join(record(glyph(c)) for c in COLUMNS)
 
 def program():
     # LR35902. The old entry (2BFD) handles native, bank-FF and bank-7 species
@@ -56,10 +56,14 @@ def program():
     mark('next')
     emit('0a 03 6f 0a 03 67 b7') # HL = next glyph address or null
     jr('28','copy')
-    emit('c5 2a 57')             # save cursor, D = advance
-    emit('e5 f8 05 44 4d e1')    # BC = buffer+1, row 0 stays blank
+    emit('c5 7e e6 0f 57')       # save cursor, D = advance (low nibble)
+    emit('e5 f8 04 44 4d e1')    # BC = buffer
+    emit('2a e6 f0')             # the high nibble is the accent row
+    jr('18','loaded')
     mark('row')
-    emit('2a d5 cb 7b')          # read row, save DE, bit 7,e
+    emit('2a')                   # read row
+    mark('loaded')
+    emit('d5 cb 7b')             # save DE, bit 7,e
     jr('20','left')
     emit('1c')
     jr('18','test')
@@ -173,7 +177,9 @@ def program():
 
     # Streams that are only a name in WRAM are called with bank FE.
     mark('direct')
-    emit('c5 fa cc c1 fe fe')
+    emit('c5 fa cd c1 b7')       # states 10+ are word pairs in progress
+    jp('c2','pair')
+    emit('fa cc c1 fe fe')
     jr('20','not_direct')
     emit('60 69')
     jp('cd','compose')
@@ -190,6 +196,16 @@ def program():
     jp('cd','unbank')
     emit('c1 c3 3e 2c')
 
+    # Control A0nn: pair nn of the table after this code, feminine form when
+    # the player is a girl and masculine when a boy. C1CD = 10+nn meanwhile.
+    mark('first_pair')
+    emit('7b c6 10 ea cd c1')
+    mark('pair')
+    emit('e5 fa cd c1 d6 10 87 4f fa 1c d0 b7 28 01 0c 06 00') # C = 2*nn + boy
+    emit('21')
+    table=len(code); emit('00 00')
+    emit('09 09 2a 66 6f fa ce c1 87 4f 09 fa ce c1 3c ea ce c1 c3 d7 2a')
+
     mark('compose')
     emit('cd 29 22 3e ff ea 35 c6 ea 00 20 af ea 00 30')
     emit('c3')
@@ -197,6 +213,8 @@ def program():
     mark('unbank')
     emit('fa 36 c6 06 00 4f c5 cd 13 22 e8 02 cd 4d 22 c9')
 
+    labels['pairs']=(0x3cd0+len(code)+15)&~15
+    code[table:table+2]=struct.pack('<H',labels['pairs'])
     for (kind,pos),target in fixes.items():
         delta=labels[target]-(pos+1 if kind=='jr' else pos+2)
         if kind=='jr':
@@ -206,7 +224,7 @@ def program():
             code[pos:pos+2]=struct.pack('<H',0x3cd0+labels[target])
     return bytes(code),labels
 
-NAME_CODES={0x00:' ',0x11:'~',0x1D:'-',0x27:'☆',0x114:'♡',
+NAME_CODES={0x00:' ',0x11:'ñ',0x1D:'-',0x27:'☆',0x114:'♡',
     **{0x2A+i:c for i,c in enumerate('0123456789')},
     **{0x34+i:c for i,c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')}}
 
@@ -294,7 +312,7 @@ def compose():
     mark('bad')
     emit('37 c9')
     mark('glyph')                # BC = glyph record, A = advance
-    emit('e5 6f 26 00 29 29 29 01 00 62 09 44 4d 7e e1 c9')
+    emit('e5 6f 26 00 29 29 29 01 00 62 09 44 4d 7e e6 0f e1 c9')
     mark('codes')
     code.extend(index[NAME_CODES[i]] if i in NAME_CODES else 255 for i in range(0x68))
     for pos,(s,n) in fixes.items():
@@ -315,7 +333,7 @@ def install(put,src,pages):
     put(0x2bdd,bytes([0xc3,stub&255,stub>>8]),bytes.fromhex('e5 42 4b'))
     put(0x3cd0,code)
     for at,name,old in [(0x294a,'name_c0','e5 fa ce'),(0x2910,'name_d0','e5 fa ce'),
-                        (0x2bac,'name_50','e5 fa ce'),(0x2b5c,'number','e5 fa ce'),(0x28c3,'direct','c5 fa cc')]:
+                        (0x2bac,'name_50','e5 fa ce'),(0x2b5c,'number','e5 fa ce'),(0x28c3,'direct','c5 fa cc'),(0x2ab7,'first_pair','3e 06 ea')]:
         put(at,b'\xc3'+word(0x3cd0+labels[name]),bytes.fromhex(old))
     for at,box in NAME_CALLS:
         assert src[at]==0x11 and src[at+2:at+6]==bytes([box,0xcd,0x45,0x28]),hex(at)

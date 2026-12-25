@@ -32,6 +32,8 @@ LETTERS = {
     'T': [[(0, 0), (1, 0)], [(.5, 0), (.5, 1)]],
     'U': [[(0, 0), (0, .6)] + arc(.5, .6, .5, .4, 180, 0) + [(1, 0)]],
 }
+for accented, letter in ('ÉE', 'ÓO'):
+    LETTERS[accented] = LETTERS[letter] + [[(.4, -.24), (.75, -.4)]]
 
 
 def distance(px, py, strokes):

@@ -1,8 +1,16 @@
-"""Batch split/check/merge helpers for the English translation corpus."""
+"""Check, wrap and merge the Spanish script.
+
+Write lines of "id<TAB>text" in work/tl/bNNN.es.txt and run fit: it breaks the
+words into lines, checks the box and stores the result in translations.json.
+| forces a line break. {C} and {D} are the player's and the pet's names, {J} a
+word the game fills in (a job, species or illness) and {N} a number. <o>, <el>
+and so on change with the player; controls.json lists the pairs.
+"""
 from pathlib import Path
 import collections, json, re, sys
 from font import COLUMNS, width
 from text import ROM, extract
+from general import CONTROL_HIGH
 
 _streams = None
 _controls = None
@@ -13,44 +21,54 @@ def stream_map():
         _streams = {f'{r["off"]:06x}': r for r in extract(ROM.read_bytes())}
     return _streams
 
+def load_controls():
+    return json.loads((ROOT / 'controls.json').read_text(encoding='utf8'))
+
 def control_widths():
+    """Every width in pixels a control can take, with its trailing column."""
     global _controls
     if _controls is None:
-        controls = json.loads((ROOT / 'controls.json').read_text(encoding='utf8'))
+        controls = load_controls()
         widths = {}
         for hi, keys in {0x70: ('29c4', '29be'), 0x40: ('29be', '29c4'),
                          0x80: ('2a50', '2a54'), 0x90: ('2a9b', '2aab'),
-                         0xA0: ('2af6', '2afe'), 0xB0: ('2b47', '2b4d')}.items():
-            widths[hi] = max((width(controls[k]) + 7) // 8 for k in keys)
-        for hi in (0x50, 0xC0, 0xD0):
-            widths[hi] = 6
-        widths[0x60] = 5  # number
+                         0xB0: ('2b47', '2b4d')}.items():
+            widths[hi] = {width(controls[k]) + 1 for k in keys}
+        for n, pair in enumerate(controls['pairs']):
+            widths[0xA000 + n] = {width(s) + 1 for s in pair}
+        widths[0xC0] = widths[0xD0] = set(range(2, 41))  # six of all but the widest letters
+        widths[0x50] = set(range(8, 66))  # a species name fills eight tiles
+        widths[0x60] = set(range(4, 26))  # five digits
         _controls = widths
     return _controls
 
-def line_cells(s):
-    widths = control_widths()
-    total = 0
-    pos = 0
-    for m in CONTROL.finditer(s):
-        seg = s[pos:m.start()]
-        if seg:
-            total += (width(seg) + 7) // 8
-        w = int(m.group(1), 16)
-        if w != 0xE000:
-            total += widths.get(w >> 8, 2)
-        pos = m.end()
-    seg = s[pos:]
-    if seg:
-        total += (width(seg) + 7) // 8
-    return total
 
-def event_line_cells(en):
-    return [line_cells(x) for x in en.split('{E000}')]
+def line_tiles(s, runtime=None):
+    """The most tiles a line can take; runtime replaces the width of {5000}.
+
+    Every word and the text after it start in a tile of their own and are then
+    shifted left, so each takes as many tiles as it would alone.
+    """
+    widths = control_widths()
+    ends, most, pos = {0}, 0, 0
+    for m in [*CONTROL.finditer(s), None]:
+        part = s[pos:m.start() if m else len(s)]
+        if part:
+            w = width(part)
+            most = max(most, *(-(-x // 8) - (-(w + bool(m)) // 8) for x in ends))
+            ends = {x + w + 1 for x in ends}
+        if m is None:
+            return most
+        word = int(m.group(1), 16)
+        words = set(range(8, runtime + 1)) if runtime and word == 0x5000 else widths.get(word) or widths[word >> 8]
+        most = max(most, *(-(-x // 8) - (-(w - 1) // 8) for x in ends for w in words))
+        ends = {x + w for x in ends for w in words}
+        pos = m.end()
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TL = ROOT / 'work/tl'
-TOKEN = re.compile(r'\{[0-9A-Fa-f]{4}\}|\[[0-9A-Fa-f]{4\}\]')
+TOKEN = re.compile(r'\{[0-9A-Fa-f]{4}\}|\[[0-9A-Fa-f]{4}\]')
 CONTROL = re.compile(r'\{([0-9A-Fa-f]{4})\}')
 # Encyclopedia entries use a 16x2-tile box; the event box is 14x3.
 ENTRIES = range(0x3EEDB3, 0x3F3599)
@@ -96,139 +114,138 @@ def batch_map():
     return mapping
 
 
-def split():
-    TL.mkdir(parents=True, exist_ok=True)
-    mapping = batch_map()
-    for name, items in mapping.items():
-        lines = ['id\tjp']
-        for rec in items:
-            lines.append(f"{rec['off']:06x}\t{rec['text']}")
-        (TL / f'{name}.tsv').write_text('\n'.join(lines) + '\n', encoding='utf8')
-        print(f'{name}: {len(items)} streams, {sum(len(r["text"]) for r in items)} chars')
-
-
 def export():
-    """Rewrite the batch files from the corpus and translations.json."""
-    split()
+    """Write the Japanese and the current translation of every batch."""
+    TL.mkdir(parents=True, exist_ok=True)
     data = json.loads((ROOT / 'translations.json').read_text(encoding='utf8'))
     for name, items in batch_map().items():
-        lines = ['id\ten']
-        for rec in items:
-            val = data[f"{rec['off']:06x}"]
-            lines.append(f"{rec['off']:06x}\t{val['text'] if isinstance(val, dict) else val}")
-        (TL / f'{name}.en.tsv').write_text('\n'.join(lines) + '\n', encoding='utf8')
+        for suffix, get in (('jp.tsv', lambda key, rec: rec['text']),
+                            ('current.tsv', lambda key, rec: data[key]['text'] if isinstance(data[key], dict) else data[key])):
+            rows = [f"{rec['off']:06x}\t{get(f'{rec['off']:06x}', rec)}\n" for rec in items]
+            (TL / f'{name}.{suffix}').write_text(''.join(rows), encoding='utf8', newline='\n')
+        print(f'{name}: {len(items)} streams')
 
 
-def load_tsv(path):
-    rows = []
-    lines = path.read_text(encoding='utf8').splitlines()
-    if not lines or lines[0] != 'id\tjp' and lines[0] != 'id\ten':
-        if lines and lines[0].split('\t') == ['id', 'jp']:
-            pass
-        elif lines and lines[0].split('\t') == ['id', 'en']:
-            pass
-        else:
-            raise ValueError(f'{path}: bad header')
-    for line in lines[1:]:
-        if not line.strip():
-            continue
-        parts = line.split('\t')
-        if len(parts) != 2:
-            raise ValueError(f'{path}: expected 2 columns: {line!r}')
-        rows.append((parts[0], parts[1]))
-    return rows
+SHORT = {'{C}': '{C000}', '{D}': '{D000}', '{J}': '{5000}', '{N}': '{6000}', '|': '{E000}'}
 
 
-def check_batch(name, quiet=False):
-    src = TL / f'{name}.tsv'
-    out = TL / f'{name}.en.tsv'
-    if not out.exists():
-        raise ValueError(f'{out} missing')
-    inp = load_tsv(src)
-    got = load_tsv(out)
-    if [a for a, _ in inp] != [a for a, _ in got]:
-        raise ValueError(f'{name}: id order/set mismatch')
-    for (idhex, jp), (id2, en) in zip(inp, got):
-        if id2 != idhex:
-            raise ValueError(f'{name}: id mismatch {idhex} != {id2}')
-        if not en.strip():
-            raise ValueError(f'{name}: {idhex}: empty translation')
-        for ch in en:
-            if ch != '\t' and ch not in COLUMNS and ch not in '{}0123456789ABCDEFabcdef[]':
-                raise ValueError(f'{name}: {idhex}: unsupported char {ch!r} in {en!r}')
-        # Plain text must be directly encodable; tokens are validated separately.
-        for m in TOKEN.finditer(en):
-            tok = m.group(0)
-            if tok.startswith('{'):
-                w = int(tok[1:5], 16)
-                if w not in (0xF000,) and not (w >> 8) in {0x40,0x50,0x60,0x70,0x80,0x90,0xA0,0xB0,0xC0,0xD0,0xE0}:
-                    raise ValueError(f'{name}: {idhex}: bad control token {tok}')
+def expand(text):
+    """Turn the shorthand of the .es.txt files into control tokens."""
+    for n, (_, masculine) in enumerate(load_controls()['pairs']):
+        text = text.replace(f'<{masculine}>', f'{{A0{n:02X}}}')
+    for short, token in SHORT.items():
+        text = text.replace(short, token)
+    if '<' in text or '>' in text:
+        raise ValueError(f'unknown word pair in {text!r}')
+    return text
+
+
+def runtime_width(idhex):
+    """{5000} holds a job or illness (up to 80 px) or a species (64 px)."""
+    return 81 if idhex in LONG_WORDS else None
+
+
+LONG_WORDS = {'3e0070', '3e01f0', '3e035f', '3e6134', '3e9e04', '3ea179', '3ea31f', '3ea407', '3ea4ca'}
+
+
+def wrap(idhex, text):
+    """Break a paragraph into the fewest lines, keeping forced breaks."""
+    cols = box(idhex)[0]
+    lines = []
+    for part in text.split('{E000}'):
+        line = ''
+        for piece in re.split(r'(?<=[^ ]) (?=[^ ])', part):
+            longer = f'{line} {piece}' if line else piece
+            if line and line_tiles(longer, runtime_width(idhex)) > cols:
+                lines.append(line)
+                line = piece
             else:
-                raise ValueError(f'{name}: {idhex}: brace token {tok} not allowed in translation')
-        plain = TOKEN.sub('', en)
-        bad = [c for c in plain if c not in COLUMNS]
-        if bad:
-            raise ValueError(f'{name}: {idhex}: unsupported characters {bad!r}')
-        # Word order differs in English, and "I" ({A000}) is written out.
-        jp_ctrl = sorted(m.group(1).upper() for m in CONTROL.finditer(jp)
-                         if int(m.group(1), 16) not in (0xA000, 0xE000))
-        en_ctrl = sorted(m.group(1).upper() for m in CONTROL.finditer(en)
-                         if int(m.group(1), 16) not in (0xA000, 0xE000, 0xF000))
-        if jp_ctrl != en_ctrl:
-            raise ValueError(f'{name}: {idhex}: control tokens differ: {jp_ctrl} != {en_ctrl}')
-        # Check every static segment between controls/line breaks.
-        cols, rows = box(idhex)
-        limit = cols * 8
-        pos = 0
-        for m in TOKEN.finditer(en):
-            seg = en[pos:m.start()]
-            if seg and width(seg) > limit:
-                raise ValueError(f'{name}: {idhex}: line segment {seg!r} is {width(seg)}px > {limit}px')
-            pos = m.end()
-        seg = en[pos:]
-        if seg and width(seg) > limit:
-            raise ValueError(f'{name}: {idhex}: line segment {seg!r} is {width(seg)}px > {limit}px')
-        rec = stream_map().get(idhex)
-        if rec and any(ref['kind'] in ('event03', 'event09') for ref in rec['refs']):
-            cells = event_line_cells(en)
-            if len(cells) > rows or max(cells) > cols:
-                raise ValueError(f'{name}: {idhex}: {cols}x{rows} box overflow: {cells} in {en!r}')
-    if not quiet:
-        print(f'PASS {name}: {len(got)} streams')
+                line = longer
+        lines.append(line)
+    return '{E000}'.join(lines)
 
 
-def check(names):
-    for name in names:
-        check_batch(name)
+def problems(idhex, jp, es):
+    """Everything wrong with one translated stream."""
+    if not es.strip():
+        return ['empty']
+    out = []
+    pairs = len(load_controls()['pairs'])
+    for m in CONTROL.finditer(es):
+        w = int(m.group(1), 16)
+        if w >> 8 not in CONTROL_HIGH or w >> 8 == 0xA0 and w & 255 >= pairs:
+            out.append(f'bad control {m.group(0)}')
+    bad = sorted({c for c in TOKEN.sub('', es) if c not in COLUMNS})
+    if bad:
+        out.append(f'unsupported characters {bad}')
+        return out
+    # Word order differs, and "I" ({A000} in Japanese) is written out.
+    counts = [sorted(m.group(1).upper() for m in CONTROL.finditer(s) if m.group(1)[:2].upper() not in ('A0', 'E0', 'F0'))
+              for s in (jp, es)]
+    if counts[0] != counts[1]:
+        out.append(f'controls differ: {counts[0]} {counts[1]}')
+    cols, rows = box(idhex)
+    lines = es.split('{E000}')
+    rec = stream_map().get(idhex)
+    event = rec and any(ref['kind'] in ('event03', 'event09') for ref in rec['refs'])
+    if event and len(lines) > rows:
+        out.append(f'{len(lines)} lines, box has {rows}')
+    for line in lines:
+        if (n := line_tiles(line, runtime_width(idhex))) > cols:
+            out.append(f'{n} tiles of {cols}: {line}')
+    return out
 
 
-def merge(names):
-    streams = {f'{r["off"]:06x}': r for r in extract(ROM.read_bytes())}
+def fit(names):
+    """Wrap work/tl/*.es.txt and store every line that passes the checks."""
     path = ROOT / 'translations.json'
     data = json.loads(path.read_text(encoding='utf8'))
-    for name in names:
-        check_batch(name)
-        for idhex, en in load_tsv(TL / f'{name}.en.tsv'):
-            if idhex not in streams:
-                raise ValueError(f'unknown stream id {idhex}')
+    done = failed = 0
+    for name in names or sorted(p.name.split('.')[0] for p in TL.glob('*.es.txt')):
+        for line in (TL / f'{name}.es.txt').read_text(encoding='utf8').splitlines():
+            if not line.strip() or line.startswith('#'):
+                continue
+            idhex, text = line.split('\t')
+            try:
+                es = wrap(idhex, expand(text))
+                found = problems(idhex, stream_map()[idhex]['text'], es)
+            except (KeyError, ValueError) as e:
+                es, found = text, [repr(e)]
+            if found:
+                failed += 1
+                print(name, idhex, '; '.join(found), '\n   ', es.replace('{E000}', ' | '))
+                continue
+            done += 1
             if isinstance(data.get(idhex), dict):
-                data[idhex]['text'] = en  # keep the tile split
+                data[idhex]['text'] = es
             else:
-                data[idhex] = en
+                data[idhex] = es
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf8', newline='\n')
-    print(f'wrote {path}: {len(data)} / {len(streams)} streams')
+    print(f'{done} lines stored, {failed} to fix')
+
+
+def check():
+    """Check every stored line."""
+    data = json.loads((ROOT / 'translations.json').read_text(encoding='utf8'))
+    failed = 0
+    for idhex, rec in stream_map().items():
+        value = data[idhex]
+        found = problems(idhex, rec['text'], value['text'] if isinstance(value, dict) else value)
+        failed += bool(found)
+        if found:
+            print(idhex, '; '.join(found))
+    if failed:
+        raise SystemExit(f'{failed} streams with problems')
+    print(f'PASS: {len(data)} streams')
 
 
 if __name__ == '__main__':
-    cmd = sys.argv[1] if len(sys.argv) > 1 else 'split'
-    args = sys.argv[2:]
-    if cmd == 'split':
-        split()
-    elif cmd == 'export':
+    cmd, *args = sys.argv[1:] or ['check']
+    if cmd == 'export':
         export()
+    elif cmd == 'fit':
+        fit(args)
     elif cmd == 'check':
-        check(args or [n for n, _ in BATCHES])
-    elif cmd == 'merge':
-        merge(args or [n for n, _ in BATCHES])
+        check()
     else:
-        raise SystemExit('usage: batches.py split|export|check|merge [bNNN ...]')
+        raise SystemExit('usage: batches.py export | fit [bNNN ...] | check')

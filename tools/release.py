@@ -1,8 +1,8 @@
 """Build, verify and package this release as BPS patch + README zip.
 
-    python -X utf8 tools/release.py --version 1.0-rc4 [--force] [--skip-qa]
+    python -X utf8 tools/release.py --version 1.0-rc1 [--force] [--skip-qa]
 
-Writes gitignored release/Animal_Breeder_4_EN_v<version>.bps and .zip.
+Writes gitignored release/Animal_Breeder_4_ES_v<version>.bps and .zip.
 The zip holds only the patch and README.md; no ROM is copied into release/.
 Never publishes or uploads anything.
 """
@@ -19,10 +19,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = [sys.executable, "-X", "utf8"]
-GAME = "Animal_Breeder_4_EN"
+GAME = "Animal_Breeder_4_ES"
 ORIGINAL = ROOT / "rom" / "Animal Breeder 4 (Japan).gbc"
-BUILT = ROOT / "build" / "Animal Breeder 4 EN.gbc"
-BUILT_BPS = ROOT / "build" / "Animal Breeder 4 EN.bps"
+BUILT = ROOT / "build" / "Animal Breeder 4 ES.gbc"
+BUILT_BPS = ROOT / "build" / "Animal Breeder 4 ES.bps"
 README = ROOT / "README.md"
 
 
@@ -40,7 +40,7 @@ def sums(path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--version", required=True, help="version label, e.g. 1.0-rc4")
+    ap.add_argument("--version", required=True, help="version label, e.g. 1.0-rc1")
     ap.add_argument("--force", action="store_true", help="overwrite existing release files for this version")
     ap.add_argument("--skip-qa", action="store_true", help="skip cold-boot QA checks (iteration only, not a release)")
     a = ap.parse_args(argv)
@@ -101,8 +101,8 @@ def main(argv=None):
     print("== re-apply: patch reproduces build byte-for-byte")
 
     # The zip has no images or docs folder, so leave those parts out of its README.
-    zip_readme = re.sub(r"^## Screenshots\n.*?(?=^## )", "", readme_text, flags=re.S | re.M)
-    zip_readme = re.sub(r"^To build the patch yourself.*\n\n", "", zip_readme, flags=re.M)
+    zip_readme = re.sub(r"^## Capturas de pantalla\n.*?(?=^## )", "", readme_text, flags=re.S | re.M)
+    zip_readme = re.sub(r"^Para crear el parche.*\n\n", "", zip_readme, flags=re.M)
 
     # Fixed timestamps keep the release zip reproducible across rebuilds.
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:

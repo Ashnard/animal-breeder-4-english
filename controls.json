@@ -1,12 +1,24 @@
 {
-  "29be": "princess",
-  "29c4": "prince",
-  "2a50": "girl",
-  "2a54": "boy",
-  "2a9b": "young lady",
-  "2aab": "young man",
-  "2af6": "I",
-  "2afe": "I",
-  "2b47": "queen",
-  "2b4d": "king"
+  "29be": "princesa",
+  "29c4": "príncipe",
+  "2a50": "niña",
+  "2a54": "niño",
+  "2a9b": "señorita",
+  "2aab": "joven",
+  "2b47": "Reina",
+  "2b4d": "Rey",
+  "pairs": [
+    ["a", "o"],
+    ["la", "el"],
+    ["La", "El"],
+    ["una", "un"],
+    ["a", ""],
+    ["a", "e"],
+    ["de la", "del"],
+    ["a la", "al"],
+    ["ona", "ón"],
+    ["el", "la"],
+    ["ella", "él"],
+    ["as", "os"]
+  ]
 }

@@ -1,7 +1,7 @@
-"""Replace the game's tile-drawn Japanese UI labels with English pixel text.
+"""Replace the game's tile-drawn Japanese UI labels with Spanish pixel text.
 
 The labels are pre-rendered 8x8 2bpp tiles (and a few 8x16 OAM labels), not
-streams handled by the dialogue engine.  We draw the English labels with the
+streams handled by the dialogue engine.  We draw the Spanish labels with the
 dialogue letters from font.py and patch the tile data and the animal-sheet
 map/attribute tables that reference it.
 """
@@ -12,29 +12,48 @@ from species import NARROW
 # and tighter letters for the few that still would not fit their tiles.
 LETTERS = {**COLUMNS, 'P': '3f090906', 'S': '22252519'}
 TIGHT = {
-    'Pets': NARROW,
-    'Stamina': {'a': NARROW['a']},
-    'Left': {'L': '3f2020'},
-    'Cute Points': {'C': '1e212121', ' ': '00'},
+    'Nombre': {**NARROW, 'N': '3f060c3f', 'm': COLUMNS['m'], 're': '3c04183428'},
+    'Cariño': {**NARROW, 'C': '1e212121'},
+    'Datos': {'D': NARROW['D'], 'a': NARROW['a']},
+    'Belleza': NARROW, 'Rapidez': NARROW, 'Fuerza': NARROW, 'Ingenio': NARROW,
+    'Talento': NARROW,
+    # The outline leaves no row above the capitals, so the accent sits lower.
+    'Carácter': {**NARROW, 'C': '1e212121', 'á': '18253d'},
+    'Animales': NARROW,
     'SELECT: Info': {' ': '00'},
-    'A: Trait': {' ': '00'},
-    'A: Stats': {' ': '00'},
+    'A: Más': {' ': '00'},
+    'A: Datos': {' ': '00', 'D': NARROW['D'], 'a': NARROW['a']},
 }
+
+
+def letter_columns(s):
+    """The columns of each letter, or of a joined pair such as "re"."""
+    letters = {**LETTERS, **TIGHT.get(s, {})}
+    out = []
+    i = 0
+    while i < len(s):
+        n = 2 if s[i:i + 2] in letters and i + 2 <= len(s) else 1
+        out.append(bytes.fromhex(letters[s[i:i + n]]))
+        i += n
+    return out
 
 
 def text_bitmap(s):
     """Return (width, height, rows) where each row is a list of bool ink."""
-    letters = {**LETTERS, **TIGHT.get(s, {})}
     cols = []
-    for c in s:
-        cols += [*bytes.fromhex(letters[c]), 0]
+    for letter in letter_columns(s):
+        cols += [*letter, 0]
     cols.pop()
-    rows = [[bool(v >> y & 1) for v in cols] for y in range(7)]
+    rows = [[bool(v >> y & 1) for v in cols] for y in (7, *range(7))]
     while not any(rows[-1]):
         rows.pop()
     while not any(rows[0]):
         rows.pop(0)
     return len(cols), len(rows), rows
+
+
+def accented(s):
+    return any(v & 0x80 for letter in letter_columns(s) for v in letter)
 
 
 def decode_tile(data):
@@ -98,7 +117,8 @@ def slice_tiles(buf, x0, tile_count):
 
 
 def place_text(buf, s, x0, y0, ink):
-    draw_mask(buf, x0, y0, text_bitmap(s), ink)
+    # y0 is the top of the capitals; accents go in the row above.
+    draw_mask(buf, x0, y0 - accented(s), text_bitmap(s), ink)
 
 
 def centered_text(buf, s, x0, width, ink, y=None):
@@ -155,18 +175,18 @@ def animal_attr_addr(row, col):
 
 def patch_main(put, src):
     # Calendar month/week glyphs (white background index 3, black ink index 0).
-    for tid, s in ((0x0f, 'M'), (0x10, 'W')):
+    for tid, s in ((0x0f, 'M'), (0x10, 'S')):
         tw, th, _ = text_bitmap(s)
         buf = canvas(8, 8, 3)
         place_text(buf, s, (8 - tw) // 2, (8 - th) // 2, 0)
         put(main_ui_offset(tid), encode_tile(buf))
 
     # Bottom status labels.  These tiles sit in a white gap in the box border;
-    # rewrite the whole small strip on white and draw the English label.
+    # rewrite the whole small strip on white and draw the Spanish label.
     for tids, s in [
-        ((0x11, 0x12, 0x13), 'Name'),
-        ((0x14, 0x15, 0x20, 0x21), 'Growth'),
-        ((0x22, 0x23, 0x24, 0x25), 'Status'),
+        ((0x11, 0x12, 0x13), 'Nombre'),
+        ((0x14, 0x15, 0x20, 0x21), 'Etapa'),
+        ((0x22, 0x23, 0x24, 0x25), 'Estado'),
     ]:
         w = len(tids) * 8
         buf = canvas(w, 8, 3)
@@ -200,7 +220,7 @@ def patch_main(put, src):
 
     # HUD OAM labels (8x16 sprites, three sprites wide).  White fill index 1,
     # dark outline index 3, pink shadow pill index 2 (OBJ palette 7).
-    for base_off, s in ((0x0fc0e, 'Stam.'), (0x0fe0e, 'Heart')):
+    for base_off, s in ((0x0fc0e, 'Vigor'), (0x0fe0e, 'Cariño')):
         buf = canvas(24, 16, 0)
         for y, (xa, xb) in {4: (2, 21), 5: (1, 22), 6: (1, 22),
                             7: (1, 22), 8: (1, 22), 9: (1, 22),
@@ -272,17 +292,17 @@ def patch_animal(put, src):
     # Blank cells/right caps are remapped to existing shared background tiles
     # so no other screen sees changed patterns.
     fixed = {
-        # layout 0: header backgrounds around the smaller Stats title
+        # layout 0: header backgrounds around the smaller title
         (0, 7, 1): 0x01, (0, 7, 5): 0x01,
         (0, 8, 1): 0x7e, (0, 8, 5): 0x7e,
         # layout 0: right yellow strip caps where labels use only three cells
-        (0, 10, 4): 0x63,
-        (0, 12, 4): 0x57, (0, 13, 4): 0x57, (0, 14, 4): 0x57,
+        (0, 9, 4): 0x63, (0, 10, 4): 0x63,
+        (0, 12, 4): 0x57, (0, 14, 4): 0x57,
         # prompts: blank padding cells are plain pink background tile $01
         (0, 17, 6): 0x01, (0, 17, 7): 0x01, (0, 17, 12): 0x01, (0, 17, 13): 0x01,
         (1, 17, 6): 0x01, (1, 17, 7): 0x01, (1, 17, 12): 0x01, (1, 17, 13): 0x01,
         # layout 1: unused title cells show the normal top border tile
-        (1, 4, 14): 0x3e, (1, 12, 17): 0x3e,
+        (1, 12, 16): 0x3e, (1, 12, 17): 0x3e,
     }
 
     groups = []  # (list of (layout,row,col), list of 16-byte encoded tiles)
@@ -312,16 +332,16 @@ def patch_animal(put, src):
         return buf
 
     for row, cells, buf in [
-        (1, [(0, 1, c) for c in range(6, 10)], top4('Species')),
-        (2, [(0, 2, c) for c in range(6, 9)], top3('Name')),
-        (3, [(0, 3, c) for c in range(6, 9)], top3('Age')),
-        (4, [(0, 4, c) for c in range(6, 10)], top4('Growth')),
-        (5, [(0, 5, c) for c in range(6, 9)], top3('Size')),
-        (6, [(0, 6, c) for c in range(6, 10)], top4('Status')),
+        (1, [(0, 1, c) for c in range(6, 10)], top4('Especie')),
+        (2, [(0, 2, c) for c in range(6, 9)], top3('Nombre')),
+        (3, [(0, 3, c) for c in range(6, 9)], top3('Edad')),
+        (4, [(0, 4, c) for c in range(6, 10)], top4('Etapa')),
+        (5, [(0, 5, c) for c in range(6, 9)], top3('Talla')),
+        (6, [(0, 6, c) for c in range(6, 10)], top4('Estado')),
     ]:
         write_strip(cells, buf)
 
-    # Age unit glyphs: 才 -> yr, ヶ月 -> mo, 週 -> w (white bg 0, ink 3).
+    # Age unit glyphs: 才 -> a, ヶ月 -> mes, 週 -> s (white bg 0, ink 3).
     # These four tile IDs are local to layout 0 and are rewritten in place.
     def unit_tile(tids, s, width, x=None, y=1):
         buf = canvas(width, 8, 0)
@@ -331,12 +351,12 @@ def patch_animal(put, src):
         place_text(buf, s, x, y, 3)
         for tid, tile in zip(tids, slice_tiles(buf, 0, len(tids))):
             put(animal_tile_offset(tid), tile)
-    unit_tile((0x28,), 'yr', 8, x=0, y=1)
-    unit_tile((0x29, 0x2a), 'mo', 16, y=2)
-    unit_tile((0x2b,), 'w', 8, y=2)
+    unit_tile((0x28,), 'a', 8, y=2)
+    unit_tile((0x29, 0x2a), 'mes', 16, x=0, y=2)
+    unit_tile((0x2b,), 's', 8, y=2)
 
-    # Header "Stats" spans two tile rows but fits inside columns 2..4.
-    title_fill = text_bitmap('Stats')
+    # Header "Datos" spans two tile rows but fits inside columns 2..4.
+    title_fill = text_bitmap('Datos')
     ow, oh, om = outline_mask(title_fill)
     comp = canvas(40, 16, 1)
     for y in range(8):
@@ -383,12 +403,12 @@ def patch_animal(put, src):
 
     # (row, text, n_cells, box_x, box_w, y)
     for row, s, n, box_x, box_w, y in [
-        (9, 'Stamina', 4, 9, 29, 1),
-        (10, 'Heart', 3, 10, 22, 1),
-        (12, 'Looks', 3, 8, 24, 1),
-        (13, 'Speed', 3, 8, 24, 0),
-        (14, 'Power', 3, 8, 24, 1),
-        (15, 'Smarts', 4, 8, 31, 1),
+        (9, 'Vigor', 3, 10, 22, 1),
+        (10, 'Cariño', 3, 10, 22, 1),
+        (12, 'Belleza', 3, 8, 24, 1),
+        (13, 'Rapidez', 4, 8, 31, 0),
+        (14, 'Fuerza', 3, 8, 24, 1),
+        (15, 'Ingenio', 4, 8, 31, 0),
     ]:
         full = stat_bg(row)
         buf = full if n == 4 else [r[:24] for r in full]
@@ -407,12 +427,12 @@ def patch_animal(put, src):
         place_text(buf, text, local_x, 1, 3)
         return buf
 
-    write_strip([(0, 17, c) for c in range(8, 12)], prompt_buf('A: Trait'))
-    write_strip([(1, 17, c) for c in range(8, 12)], prompt_buf('A: Stats'))
+    write_strip([(0, 17, c) for c in range(8, 12)], prompt_buf('A: Más'))
+    write_strip([(1, 17, c) for c in range(8, 12)], prompt_buf('A: Datos'))
 
     # Layout 1 (profile page): Money label in white/red, titles in purple/white.
     buf = canvas(32, 8, 0)
-    place_text(buf, 'Money', 0, 0, 2)
+    place_text(buf, 'Dinero', 0, 0, 2)
     write_strip([(1, 2, c) for c in range(8, 12)], buf)
 
     def title_strip(label, cells):
@@ -431,9 +451,9 @@ def patch_animal(put, src):
         draw_mask(buf, 1, 1, mask, 0)
         return buf
 
-    write_strip([(1, 4, c) for c in range(11, 14)], title_strip('Trait', range(3)))
-    write_strip([(1, 7, c) for c in range(1, 5)], title_strip('Nature', range(4)))
-    write_strip([(1, 12, c) for c in range(11, 17)], title_strip('Cute Points', range(6)))
+    write_strip([(1, 4, c) for c in range(11, 15)], title_strip('Talento', range(4)))
+    write_strip([(1, 7, c) for c in range(1, 5)], title_strip('Carácter', range(4)))
+    write_strip([(1, 12, c) for c in range(11, 16)], title_strip('Encantos', range(5)))
 
     # Compute target cells and allocate tile IDs that are unused by every
     # non-target cell in both animal layouts.
@@ -491,7 +511,7 @@ def patch_save(put, src):
             for y in range(8):
                 for x in range(8):
                     comp[row + y][c * 8 + x] = tile[y][x]
-    mask = text_bitmap('Save')
+    mask = text_bitmap('Grabar')
     tw, th, _ = mask
     ow, oh, om = outline_mask(mask)
     tx = (32 - ow) // 2
@@ -511,7 +531,7 @@ def patch_save(put, src):
         put(save_tile_offset(tid), encode_tile(px))
 
     # Slot month/week labels (white background index 3, teal ink index 1).
-    for tid, s in ((0x11, 'M'), (0x21, 'W')):
+    for tid, s in ((0x11, 'M'), (0x21, 'S')):
         tw, th, _ = text_bitmap(s)
         buf = canvas(8, 8, 3)
         place_text(buf, s, (8 - tw) // 2, (8 - th) // 2, 1)
@@ -542,8 +562,8 @@ def patch_ranking(put, src):
     # Big two-line title: Japanese 8x16 glyph strip (row 0 tiles $36-$3f and
     # row 1 tiles $46-$4f) above the existing small English subtitle.
     for row, tids, text in [
-        (0, tuple(range(0x36, 0x40)), 'BREEDER'),
-        (1, tuple(range(0x46, 0x50)), 'RANKING'),
+        (0, tuple(range(0x36, 0x40)), 'RANKING DE'),
+        (1, tuple(range(0x46, 0x50)), 'CRIADORES'),
     ]:
         mask = text_bitmap(text)
         ow, oh, om = outline_mask(mask)
@@ -567,17 +587,14 @@ def patch_ranking(put, src):
     # Entry labels drawn from bank 1 glyph tiles: レベル, アニマル, ひき.
     # White background index 0, dark purple ink index 2 (palette 7).
     for tids, text in [
-        ((0x06, 0x07, 0x08), 'Level'),
-        ((0x00, 0x01, 0x02, 0x03), 'Animals'),
-        ((0x04, 0x05), 'Pets'),
+        ((0x06, 0x07, 0x08), 'Nivel'),
+        ((0x00, 0x01, 0x02, 0x03), 'Animales'),
+        ((0x04, 0x05), ''),
     ]:
         w = len(tids) * 8
         buf = canvas(w, 8, 0)
-        mask = text_bitmap(text)
-        tw, th, _ = mask
-        x = (w - tw) // 2
-        y = 1 if th <= 7 else 0
-        draw_mask(buf, x, y, mask, 2)
+        if text:  # nothing follows the count
+            centered_text(buf, text, 0, w, 2)
         tiles = slice_tiles(buf, 0, len(tids))
         for tid, tile in zip(tids, tiles):
             put(rank_label_offset(tid), tile)
@@ -600,8 +617,8 @@ def patch_guide(put, src):
     if len(copies) != 12:
         raise ValueError(f'expected 12 guide counter copies, found {len(copies)}')
     for tids, offsets, text in [
-        ((0x0b, 0x0c), (0x3408b4, 0x3408c4), 'Left'),
-        ((0x0d, 0x0e), (0x3408d4, 0x3408e4), 'Pets'),
+        ((0x0b, 0x0c), (0x3408b4, 0x3408c4), 'Aún'),
+        ((0x0d, 0x0e), (0x3408d4, 0x3408e4), 'más'),
     ]:
         buf = canvas(16, 8, 0)
         mask = text_bitmap(text)
@@ -620,18 +637,19 @@ def patch_guide(put, src):
 def patch_training(put, src):
     # Text index 0 on an index 1 band; index 3 is the white panel. The Japanese
     # labels share tiles, so give each row its own, using the two unused solid
-    # tiles $39/$3a. ($2b-$32 look free too, but menu text overwrites them.)
+    # tiles $39/$3a. Belleza and Fuerza end in the same tile. ($2b-$32 look free too, but menu text overwrites them.)
     def offset(tid):
         return 0xe800 + (tid - 0x23) * 16 if tid <= 0x2a else 0xe8b0 + (tid - 0x33) * 16
 
     for tid in (0x39, 0x3a):
         assert src[offset(tid):offset(tid) + 16] == b'\xff' * 16
     end = decode_tile(src[offset(0x24):offset(0x24) + 16])
+    done = {}
     for text, cells, old, tids in [
-        ('Looks', 0x5d30, '26 27 28 24', (0x26, 0x27, 0x28)),
-        ('Speed', 0x5d58, '29 2a 33 34', (0x29, 0x2a, 0x34)),
-        ('Power', 0x5d80, '35 36 37 24', (0x35, 0x36, 0x37)),
-        ('Smarts', 0x5da8, '36 28 38 34', (0x33, 0x38, 0x39, 0x3a)),
+        ('Belleza', 0x5d30, '26 27 28 24', (0x26, 0x27, 0x28)),
+        ('Rapidez', 0x5d58, '29 2a 33 34', (0x29, 0x2a, 0x33, 0x34)),
+        ('Fuerza', 0x5d80, '35 36 37 24', (0x35, 0x36, 0x28)),
+        ('Ingenio', 0x5da8, '36 28 38 34', (0x37, 0x38, 0x39, 0x3a)),
     ]:
         n = len(tids)
         buf = canvas(n * 8, 8, 3)
@@ -643,7 +661,10 @@ def patch_training(put, src):
         tw, th, _ = text_bitmap(text)
         place_text(buf, text, max(0, (24 - tw) // 2), 1 if th < 8 else 0, 0)
         for tid, tile in zip(tids, slice_tiles(buf, 0, n)):
-            put(offset(tid), tile)
+            if done.setdefault(tid, tile) is not tile:
+                assert done[tid] == tile
+            else:
+                put(offset(tid), tile)
         put(cells, bytes(tids + (0x24,) * (4 - n)), bytes.fromhex(old))
 
 
@@ -655,7 +676,7 @@ def patch_shop(put, src):
     def offset(tid):
         return 0x339e5c + tid * 16
 
-    # "Select Item": white with a dark outline (0) on wood (2), two tile rows.
+    # "¿Qué llevas?": white with a dark outline (0) on wood (2), two tile rows.
     # The first two pixel columns are the board's edge.
     rows = [range(0x45, 0x4d), range(0x55, 0x5d)]
     buf = canvas(64, 16)
@@ -665,16 +686,16 @@ def patch_shop(put, src):
                 buf[r * 8 + y][c * 8:c * 8 + 8] = line
     for y in range(10):
         buf[y][2:] = [2] * 62
-    mask = text_bitmap('Select Item')
+    mask = text_bitmap('¿Qué llevas?')
     draw_mask(buf, 5, 0, outline_mask(mask), 0)
     draw_mask(buf, 6, 1, mask, 3)
     for r, tids in enumerate(rows):
         for tid, tile in zip(tids, slice_tiles(buf[r * 8:r * 8 + 8], 0, 8)):
             put(offset(tid), tile)
 
-    # "Money": dark on the white counter plate.
+    # "Dinero": dark on the white counter plate.
     buf = canvas(32, 8, 3)
-    place_text(buf, 'Money', 2, 0, 0)
+    place_text(buf, 'Dinero', 2, 0, 0)
     for tid, tile in zip(range(0x1a, 0x1e), slice_tiles(buf, 0, 4)):
         put(offset(tid), tile)
 
@@ -685,8 +706,8 @@ def patch_shop(put, src):
 
 def patch_town(put, src):
     # Index 1 is the outline, 3 the lettering and 2 the splash behind it.
-    for base, text in ((0x354c9, 'Castle'), (0x35589, 'Shop'),
-                       (0x356c9, 'Outside'), (0x35789, 'Ranch')):
+    for base, text in ((0x354c9, 'Castillo'), (0x35589, 'Tienda'),
+                       (0x356c9, 'Afueras'), (0x35789, 'Rancho')):
         buf = canvas(48, 16)
         for k in range(12):
             px = decode_tile(src[base + k * 16:base + k * 16 + 16])
@@ -709,7 +730,7 @@ def patch_town(put, src):
 def patch_level(put, src):
     # Market level box outside town: index 3 on 0, before the drawn number.
     buf = canvas(24, 8, 0)
-    centered_text(buf, 'Level', 0, 24, 3)
+    centered_text(buf, 'Nivel', 0, 24, 3)
     for k, tile in enumerate(slice_tiles(buf, 0, 3)):
         put(0x34dcc + k * 16, tile)
 

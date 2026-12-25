@@ -1,4 +1,4 @@
-"""English versions of whole pictures: title logo, credits, letter, signs...
+"""Spanish versions of whole pictures: title logo, credits, letter, signs...
 
 These screens are one tile sheet plus one or more maps. repaint() draws a
 screen into a pixel buffer, lets a function change it, and stores the cells that
@@ -262,10 +262,9 @@ def patch_gbc_only(put, src):
             if v:
                 buf[y][x] = v
     # "Game Boy Color" starts at the same offset in a tile both times, to share.
-    place_text(buf, 'This cartridge is for', 38, 97, 3)
-    place_text(buf, 'Game Boy Color only.', 36, 113, 3)
-    lead = text_bitmap('Please use a ')[0] + 1
-    place_text(buf, 'Please use a Game Boy Color.', 76 - lead, 129, 3)
+    place_text(buf, 'Este cartucho es solo', 34, 97, 3)
+    for lead, y in (('para ', 113), ('Usa una ', 129)):
+        place_text(buf, lead + 'Game Boy Color.', 60 - text_bitmap(lead)[0] - 1, y, 3)
 
     data, ids = [bytes(16)], []
     for r in range(18):
@@ -294,6 +293,12 @@ CREDIT_DRAWN = {'L': [(1, y) for y in range(1, 8)] + [(x, 7) for x in range(1, 7
                 '.': [(1, 6), (1, 7), (2, 6), (2, 7)],
                 ',': [(1, 6), (2, 6), (2, 7), (1, 8)], ' ': []}
 CREDIT_WIDTH = {'.': 4, ',': 4, ' ': 5, 'I': 8, '-': 7}
+
+
+# Pixels off centre: words that line up with each other share tiles, and
+# there are only just enough.
+CREDIT_SHIFT = {'Producción ejecutiva': -4, 'Programación': -3, 'Dirección de arte': 1, 'Diseño CG': -4,
+                'Arte original': 1, 'Apoyo de desarrollo': -3, 'Producción': -1}
 
 
 def patch_credits(put, src):
@@ -330,7 +335,7 @@ def patch_credits(put, src):
                 centre = (ink[0] + ink[-1] + 1) // 2
                 clean(buf, row)
                 width = text_bitmap(text)[0]
-                place_text(buf, text, max(2, min(158 - width, centre - width // 2)), row * 8 + 1, 3)
+                place_text(buf, text, max(2, min(158 - width, centre - width // 2 + CREDIT_SHIFT.get(text, 0))), row * 8 + 1, 3)
             for row, text, centre in companies:
                 ink = [x for x in range(160) if any(buf[row * 8 + y][x] == 3 for y in range(8))]
                 clean(buf, row)
@@ -340,9 +345,11 @@ def patch_credits(put, src):
     def staff(buf):
         clean(buf, 8)
         clean(buf, 9)
-        for k, letter in enumerate('STAFF'):
-            x, y = 58 + k * 11, 65 + (k & 1) * 3
-            paint(buf, place(letter, x, y, 6, 10), lambda d, *_: 3 if d <= 1.1 else None)
+        x = 46
+        for letter in 'CRÉDITOS':
+            w = 0 if letter == 'I' else 5.5
+            paint(buf, place(letter, x, 65.5, w, 9.5), lambda d, *_: 3 if d <= 1.1 else None)
+            x += w + 4
 
     # Letters and leftovers that no page of the credits shows.
     spare = [(0, t) for t in (0x0a, 0x0b, 0x0d, 0x17, 0x1a, 0x1d, 0x20, 0x22, 0x23, 0x24, 0x25, 0x26,
@@ -351,14 +358,14 @@ def patch_credits(put, src):
                                *range(0xe0, 0xe4), *range(0xe6, 0xea), 0xef, 0xff)]
     repaint(put, src, sheets, {
         at(0x13, 0x59fe): staff,
-        at(0x13, 0x5cd0): page([(7, 'Executive Producer')]),
-        at(0x13, 0x5fa2): page([(3, 'Programmers'), (11, 'Art Director')]),
-        at(0x13, 0x6274): page([(2, 'CG Designers')]),
-        at(0x13, 0x6546): page([(2, 'Original Art'), (8, 'Sound'), (14, 'Sound Driver')], [(10, 'CUBE CO.,LTD.', 67)]),
-        at(0x13, 0x6818): page([(5, 'Special Thanks')]),
-        at(0x13, 0x6aea): page([(4, 'Planning & Coordination'), (10, 'Development Support')],
+        at(0x13, 0x5cd0): page([(7, 'Producción ejecutiva')]),
+        at(0x13, 0x5fa2): page([(3, 'Programación'), (11, 'Dirección de arte')]),
+        at(0x13, 0x6274): page([(2, 'Diseño CG')]),
+        at(0x13, 0x6546): page([(2, 'Arte original'), (8, 'Sonido'), (14, 'Driver de sonido')], [(10, 'CUBE CO.,LTD.', 67)]),
+        at(0x13, 0x6818): page([(5, 'Agradecimientos')]),
+        at(0x13, 0x6aea): page([(4, 'Planificación y coordinación'), (10, 'Apoyo de desarrollo')],
                                [(12, 'WIZARD CO.,LTD.', None)]),
-        at(0x13, 0x6dbc): page([(6, 'Produced by')], [(8, 'J-WING CO.,LTD.', None)]),
+        at(0x13, 0x6dbc): page([(6, 'Producción')], [(8, 'J-WING CO.,LTD.', None)]),
     }, spare=spare)
 
 
@@ -379,14 +386,11 @@ def patch_schedule(put, src):
             if x >= 104:
                 return 2 if y < 16 else 3
             return 0
-        x = 20
-        for c in 'AUDITION SCHEDULE':
-            if c == ' ':
-                x += 5
-                continue
-            w = {'I': 0}.get(c, 4)
-            paint(buf, place(c, x + 1, 7, w, 11), outlined(1.05, 1.5, fill, 1))
-            x += w + 4
+        x = 31
+        for c in 'AUDICIONES':
+            w = {'I': 0}.get(c, 6.5)
+            paint(buf, place(c, x, 7, w, 11), outlined(1.05, 1.5, fill, 1))
+            x += w + 5
 
     repaint(put, src, [(at(0x19, 0x43ff), 0)], {at(0x19, 0x4a43): painter})
     # Put the number of weeks before its label, "2 wk.", instead of inside it.
@@ -409,17 +413,17 @@ def patch_letter(put, src):
                     buf[y][x] = 3
         erase(buf, 56, 88, 64, 96, 3)
         erase(buf, 136, 88, 144, 96, 3)
-        # The signature line starts after "Dear"; the name moves with it.
+        # The signature line starts after "Para"; the name moves with it.
         erase(buf, 16, 16, 40, 24, 3)
         for y, row in enumerate(line):
             buf[16 + y][40:88] = row
-        place_text(buf, 'Dear', 18, 9, 0)
-        place_text(buf, 'The', 28, 25, 0)
-        place_text(buf, 'Audition is coming up!', 28, 33, 0)
-        place_text(buf, 'When: in 3 weeks, 10:00 AM', 19, 48, 0)
-        place_text(buf, 'Where: Animania Dome', 19, 57, 0)
-        place_text(buf, 'Hope to see you there!', 19, 73, 0)
-        place_text(buf, 'Animania Academy', 57, 89, 0)
+        place_text(buf, 'Para', 18, 9, 0)
+        place_text(buf, 'Rol:', 28, 25, 0)
+        place_text(buf, '¡Se acerca la audición!', 28, 33, 0)
+        place_text(buf, 'Fecha: en 3 semanas, 10:00 AM', 19, 48, 0)
+        place_text(buf, 'Lugar: Domo Animania', 19, 57, 0)
+        place_text(buf, '¡Te esperamos!', 19, 73, 0)
+        place_text(buf, 'Academia Animania', 56, 89, 0)
         for x in (46, 134):
             for y, row in enumerate(paw):
                 buf[88 + y][x:x + 8] = row
@@ -434,7 +438,7 @@ def patch_hall(put, src):
 
     def painter(buf):
         erase(buf, 48, 24, 128, 32, 0)
-        place_text(buf, 'Audition', 126 - text_bitmap('Audition')[0], 25, 3)
+        place_text(buf, 'Audición', 126 - text_bitmap('Audición')[0], 25, 3)
 
     repaint(put, src, [(sheet, 0)], {at(0xfd, 0x64ca): painter})
     # A framed hint in the same sheet, in three rows of eight tiles.
@@ -445,14 +449,14 @@ def patch_hall(put, src):
             for y, row in enumerate(decode_tile(src[base + k * 16:base + k * 16 + 16])):
                 buf[r * 8 + y][k * 8:k * 8 + 8] = row
     erase(buf, 4, 4, 60, 20, 3)
-    place_text(buf, 'Mash A to', 8, 4, 0)
-    place_text(buf, 'applaud!', 21, 13, 0)
+    place_text(buf, '¡Pulsa A y', 8, 4, 0)
+    place_text(buf, 'aplaude!', 21, 13, 0)
     for r, base in enumerate(rows):
         put(base, b''.join(slice_tiles(buf[r * 8:r * 8 + 8], 0, 8)))
 
 
 # ---------------------------------------------------------------------------
-# Exam board: "1. Math" instead of vertical kana at the right edge
+# Exam board: "1. Matemáticas" instead of vertical kana at the right edge
 # ---------------------------------------------------------------------------
 
 def patch_exam(put, src):
@@ -464,7 +468,7 @@ def patch_exam(put, src):
     known = {src[sheet + 4 + 0x14 * 16:sheet + 20 + 0x14 * 16]: 0x14}
     assert encode_tile(canvas(8, 8, 3)) in known
     for card, text in zip((0x6f7b, 0x6f91, 0x6fa7, 0x6fbd),
-                          ('Math', 'Language Arts', 'Social Studies', 'Science')):
+                          ('Matemáticas', 'Lengua', 'Sociales', 'Ciencias')):
         number = (card - 0x6f7b) // 22 + 1
         buf = canvas(80, 8, 3)
         place_text(buf, f'{number}.', 1, 1, 0)
@@ -489,33 +493,34 @@ def patch_link(put, src):
     def button(text, width, gap, shades):
         """The 40x16 face of a button; shades are the ink and its soft edges."""
         face = canvas(40, 16, 3)
-        x = (40 - len(text) * (width + gap) + gap) / 2
+        widths = [{'I': 0, 'M': width + 1}.get(c, width) for c in text]
+        x = (40 - sum(widths) - gap * (len(text) - 1)) / 2
 
         def ink(d, px, py):
-            for limit, v in zip((1, 1.4, 1.8), shades):
+            for limit, v in zip((.7, 1, 1.4), shades):
                 if d <= limit:
                     return min(v, face[py][px])
-        for c in text:
-            paint(face, place(c, x, 3.5, width, 9), ink)
-            x += width + gap
+        for c, w in zip(text, widths):
+            paint(face, place(c, x, 4, w, 8.5), ink)
+            x += w + gap
         return face
 
     def painter(buf):
         erase(buf, 48, 8, 120, 16, 3)
-        place_text(buf, 'Choose one!', 59, 9, 0)
-        overlay(buf, button('TRADE', 4.5, 3.5, (0, 1, 2)), 24, 32)
-        overlay(buf, button('FUSE', 5, 4, (0, 1, 2)), 96, 64)
+        place_text(buf, '¡Elige uno!', 64, 9, 0)
+        overlay(buf, button('CAMBIO', 4, 2.7, (0, 1, 2)), 24, 32)
+        overlay(buf, button('FUSIÓN', 4, 2.9, (0, 1, 2)), 96, 64)
 
     repaint(put, src, [(at(0x0f, 0x4000), 0)], {at(0x0f, 0x52a4): painter})
     # The selected button is drawn with 8x16 sprites in the same place: the
     # lettering is in the lower tile of one row and the upper tile of the next.
-    for face, upper, lower in ((button('TRADE', 4.5, 3.5, (1, 2, 2)), 0x03, 0x22),
-                               (button('FUSE', 5, 4, (1, 2, 2)), 0x0f, 0x2e)):
+    for face, upper, lower in ((button('CAMBIO', 4, 2.7, (1, 2, 2)), 0x03, 0x22),
+                               (button('FUSIÓN', 4, 2.9, (1, 2, 2)), 0x0f, 0x2e)):
         for y, first in ((0, upper), (8, lower)):
             for k, tile in enumerate(slice_tiles(face[y:y + 8], 0, 5)):
                 put(at(0x0f, 0x4c7f) + 4 + (first + k * 2) * 16, tile)
     # Message kept in the waiting screen's sheet, in two rows of eight tiles.
-    for tile, text in ((0x18, 'Try a different'), (0x28, 'command!')):
+    for tile, text in ((0x18, 'Prueba otro'), (0x28, 'comando.')):
         buf = canvas(64, 8, 3)
         place_text(buf, text, 0, 1, 0)
         put(at(0x0f, 0x453b) + 4 + tile * 16, b''.join(slice_tiles(buf, 0, 8)))

@@ -6,7 +6,6 @@ stream the test asks for. The script is split between a few emulators.
 import json, re, sys
 from concurrent.futures import ThreadPoolExecutor
 from build import build, OUT, ROOT, SOURCE
-from font import COLUMNS
 from gameplay_qa import emu
 from general import chunk_tiles, stream_ref_sites, ENCYCLOPEDIA
 from vwf import NAME_CODES, word
@@ -14,7 +13,7 @@ import text
 
 CODES = {c: i for i, c in NAME_CODES.items()}
 BOX = 0x3400  # VRAM dump offset of the text box
-PAIRS = [('Willie', 'Max'), ('Al', 'iiiiii'), ('WWWWWW', 'Mm-~♡☆'), ('A', 'j'), ('R2 D2', 'Fluffy')]
+PAIRS = [('Willie', 'Max'), ('Al', 'iiiiii'), ('WWWWWW', 'Mm-ñ♡☆'), ('A', 'j'), ('R2 D2', 'Fluffy')]
 NUMBERS = (2500, 0, 60000, 17, 111)
 
 
@@ -48,7 +47,7 @@ def load_cases():
     script = json.loads((ROOT / 'translations.json').read_text(encoding='utf8'))
     controls = json.loads((ROOT / 'controls.json').read_text(encoding='utf8'))
     first = {0x70: ('29c4', '29be'), 0x40: ('29be', '29c4'), 0x80: ('2a50', '2a54'),
-             0x90: ('2a9b', '2aab'), 0xA0: ('2af6', '2afe'), 0xB0: ('2b47', '2b4d')}
+             0x90: ('2a9b', '2aab'), 0xB0: ('2b47', '2b4d')}
     cases = []
     for key, value in script.items():
         if isinstance(value, dict) and value.get('tiles'):
@@ -86,6 +85,8 @@ def render(path, cases, controls, first):
                     continue  # static text needs one pass only
                 def fill(m):
                     hi = int(m.group(1)[:2], 16)
+                    if hi == 0xA0:
+                        return controls['pairs'][int(m.group(1)[2:], 16)][sex]
                     return {0xC0: player, 0xD0: pet, 0x50: pet, 0x60: str(NUMBERS[n])}.get(hi) or (
                         m.group(0) if hi >= 0xE0 else controls[first[hi][sex]])
                 lines = re.sub(r'\{(\w{4})\}', fill, body).split('{F000}')[0].split('{E000}')

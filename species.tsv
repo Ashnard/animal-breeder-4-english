@@ -1,129 +1,129 @@
-id	Japanese	English
-0	ゴリラ	Gorilla
-1	ライオン	Lion
-2	バンドウイルカ	Bottlenose Dolphin
-3	シロクマ	Polar Bear
-4	ラッコ	Sea Otter
-5	マンモス	Mammoth
-6	ポニー	Pony
-7	ペンギン	Penguin
-8	ハクチョウ	Swan
+id	Japanese	Spanish
+0	ゴリラ	Gorila
+1	ライオン	León
+2	バンドウイルカ	Delfín mular
+3	シロクマ	Oso polar
+4	ラッコ	Nutria marina
+5	マンモス	Mamut
+6	ポニー	Poni
+7	ペンギン	Pingüino
+8	ハクチョウ	Cisne
 9	キーウイ	Kiwi
-10	コウモリ	Bat
-11	ジラフ	Giraffe
-12	タイガースネーク	Tiger Snake
-13	ザトウクジラ	Humpback Whale
-14	トナカイ	Reindeer
-15	アリゲーター	Alligator
+10	コウモリ	Murciélago
+11	ジラフ	Jirafa
+12	タイガースネーク	Serpiente tigre
+13	ザトウクジラ	Ballena jorobada
+14	トナカイ	Reno
+15	アリゲーター	Aligátor
 16	アルマジロ	Armadillo
-17	ハゲワシ	Vulture
-18	カメレオン	Chameleon
-19	カモ	Duck
-20	アシカ	Sea Lion
-21	タツノオトシゴ	Seahorse
-22	オタリア	Southern Sea Lion
-23	ジュゴン	Dugong
-24	ゾウアザラシ	Elephant Seal
+17	ハゲワシ	Buitre
+18	カメレオン	Camaleón
+19	カモ	Pato
+20	アシカ	León marino
+21	タツノオトシゴ	Caballito de mar
+22	オタリア	Otaria
+23	ジュゴン	Dugongo
+24	ゾウアザラシ	Elefante marino
 25	シャチ	Orca
 26	ウミジン	Umijin
-27	カモノハシ	Platypus
-28	ペガサス	Pegasus
-29	ホウオウ	Phoenix
+27	カモノハシ	Ornitorrinco
+28	ペガサス	Pegaso
+29	ホウオウ	Fénix
 30	チョイジャン	Choijan
-31	ツル	Crane
-32	ペリカン	Pelican
-33	キタキツネ	Ezo Red Fox
-34	ヒョウ	Leopard
-35	カワウソ	Otter
-36	カバ	Hippopotamus
-37	スカンク	Skunk
-38	チンパンジー	Chimpanzee
-39	トラ	Tiger
+31	ツル	Grulla
+32	ペリカン	Pelícano
+33	キタキツネ	Zorro de Ezo
+34	ヒョウ	Leopardo
+35	カワウソ	Nutria
+36	カバ	Hipopótamo
+37	スカンク	Zorrillo
+38	チンパンジー	Chimpancé
+39	トラ	Tigre
 40	コアラ	Koala
-41	ジャコウウシ	Musk Ox
+41	ジャコウウシ	Buey almizclero
 42	バク	Tapir
-43	マンドリル	Mandrill
-44	オオアリクイ	Giant Anteater
-45	マゼランペンギン	Magellanic Penguin
-46	マントヒヒ	Hamadryas Baboon
+43	マンドリル	Mandril
+44	オオアリクイ	Oso hormiguero
+45	マゼランペンギン	Ping. Magallanes
+46	マントヒヒ	Babuino sagrado
 47	ホルスタイン	Holstein
 48	ウォンバット	Wombat
 49	パンダ	Panda
-50	テングザル	Proboscis Monkey
+50	テングザル	Mono narigudo
 51	プクポン	Pukupon
-52	ホーンペンギン	Horned Penguin
-53	イッカク	Narwhal
-54	トビウオ	Flying Fish
-55	シードラ	Sea Dragon
+52	ホーンペンギン	Pingüino cornudo
+53	イッカク	Narval
+54	トビウオ	Pez volador
+55	シードラ	Dragón marino
 56	ツチノコ	Tsuchinoko
-57	トキ	Crested Ibis
-58	オコジョ	Stoat
-59	ヤマネ	Dormouse
-60	ユニコーン	Unicorn
-61	ダチョウ	Ostrich
-62	クジャク	Peacock
-63	ヒクイドリ	Cassowary
-64	グンカンドリ	Frigatebird
-65	イワトビペンギン	Rockhopper Penguin
-66	リスザル	Squirrel Monkey
-67	カジキ	Marlin
-68	シチメンチョウ	Turkey
-69	タカ	Hawk
-70	マンタ	Manta Ray
-71	ヒツジ	Sheep
-72	モモンガ	Flying Squirrel
-73	サンショウウオ	Salamander
-74	サーベルタイガー	Sabertooth Tiger
-75	カンガルー	Kangaroo
-76	ライオンバット	Lion Bat
-77	ドラゴン	Dragon
-78	フクロウ	Owl
+57	トキ	Ibis crestado
+58	オコジョ	Armiño
+59	ヤマネ	Lirón
+60	ユニコーン	Unicornio
+61	ダチョウ	Avestruz
+62	クジャク	Pavo real
+63	ヒクイドリ	Casuario
+64	グンカンドリ	Fragata
+65	イワトビペンギン	Pingüino saltarroca
+66	リスザル	Mono ardilla
+67	カジキ	Marlín
+68	シチメンチョウ	Pavo
+69	タカ	Gavilán
+70	マンタ	Mantarraya
+71	ヒツジ	Oveja
+72	モモンガ	Ardilla voladora
+73	サンショウウオ	Salamandra
+74	サーベルタイガー	Dientes de sable
+75	カンガルー	Canguro
+76	ライオンバット	León murciélago
+77	ドラゴン	Dragón
+78	フクロウ	Búho
 79	エンセンペン	Ensenpen
 80	ヒヨケザル	Colugo
 81	ツノモリ	Tsunomori
-82	シマウマ	Zebra
-83	ガゼル	Gazelle
-84	バッファロウ	Buffalo
-85	キングコブラ	King Cobra
-86	セイウチ	Walrus
-87	ツチブタ	Aardvark
-88	エリマキトカゲ	Frilled Lizard
-89	ツノヘビ	Horned Snake
-90	ヌー	Wildebeest
-91	マンボウ	Ocean Sunfish
-92	スイギュウ	Water Buffalo
-93	マッコウクジラ	Sperm Whale
-94	ヒトコブラクダ	Dromedary
-95	ナマケモノ	Sloth
+82	シマウマ	Cebra
+83	ガゼル	Gacela
+84	バッファロウ	Bisonte
+85	キングコブラ	Cobra real
+86	セイウチ	Morsa
+87	ツチブタ	Cerdo hormiguero
+88	エリマキトカゲ	Clamidosaurio
+89	ツノヘビ	Serpiente cornuda
+90	ヌー	Ñu
+91	マンボウ	Pez luna
+92	スイギュウ	Búfalo de agua
+93	マッコウクジラ	Cachalote
+94	ヒトコブラクダ	Dromedario
+95	ナマケモノ	Perezoso
 96	キリン	Kirin
-97	アフリカゾウ	African Elephant
-98	シカ	Deer
-99	フタコブラクダ	Bactrian Camel
-100	シーラカンス	Coelacanth
-101	アンコウ	Anglerfish
-102	アオザメ	Mako Shark
-103	センザンコウ	Pangolin
-104	ツノカメレオン	Horned Chameleon
-105	ヤンバルクイナ	Okinawa Rail
+97	アフリカゾウ	Elefante africano
+98	シカ	Venado
+99	フタコブラクダ	Camello bactriano
+100	シーラカンス	Celacanto
+101	アンコウ	Pejesapo
+102	アオザメ	Tiburón mako
+103	センザンコウ	Pangolín
+104	ツノカメレオン	Camaleón cornudo
+105	ヤンバルクイナ	Rascón de Okinawa
 106	カッチュー	Katchu
-107	ハリネズミ	Hedgehog
-108	タヌキ	Raccoon Dog
-109	トビトカゲ	Flying Lizard
-110	ハヤブサ	Falcon
-111	オオカミ	Wolf
-112	インドサイ	Indian Rhinoceros
-113	イノシシ	Wild Boar
-114	ヘビガメ	Snake Turtle
-115	ウーパールーパー	Axolotl
-116	オオトカゲ	Monitor Lizard
-117	ゾウガメ	Giant Tortoise
-118	ワニガメ	Alligator Snapper
+107	ハリネズミ	Erizo
+108	タヌキ	Tanuki
+109	トビトカゲ	Lagarto volador
+110	ハヤブサ	Halcón
+111	オオカミ	Lobo
+112	インドサイ	Rinoceronte indio
+113	イノシシ	Jabalí
+114	ヘビガメ	Tortuga serpiente
+115	ウーパールーパー	Ajolote
+116	オオトカゲ	Varano
+117	ゾウガメ	Tortuga gigante
+118	ワニガメ	Tortuga caimán
 119	コロリン	Kororin
 120	メタゴン	Metagon
 121	シマグニー	Shimaguni
 122	イーゴル	Eagol
 123	イグアナ	Iguana
-124	メガネザル	Tarsier
+124	メガネザル	Tarsero
 125	ゴッツワニ	Gottsuwani
-126	ドラゴンガビアル	Dragon Gharial
-127	アホウドリ	Albatross
+126	ドラゴンガビアル	Gavial dragón
+127	アホウドリ	Albatros

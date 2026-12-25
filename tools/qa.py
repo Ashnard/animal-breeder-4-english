@@ -16,7 +16,7 @@ def expected(s):
     x=0
     for ch in s:
         advance,*bits=glyph(ch)
-        for y,b in enumerate(bits,1):
+        for y,b in enumerate(bits):
             for i in range(advance-1):
                 rows[y][x+i]=3 if b&(128>>i) else 0
         x+=advance
@@ -48,7 +48,7 @@ def check():
         if hi==0x40: return pick('29be','29c4')
         if hi==0x80: return pick('2a50','2a54')
         if hi==0x90: return pick('2a9b','2aab')
-        if hi==0xA0: return pick('2af6','2afe')
+        if hi==0xA0: return controls['pairs'][w&255][d01c!=0]
         if hi==0xB0: return pick('2b47','2b4d')
         raise AssertionError(('unexpected control in opening page',hex(w)))
     def expected_page(text):

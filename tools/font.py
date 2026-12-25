@@ -1,6 +1,7 @@
-"""Hand-drawn 7-row type. Each hex pair is one left-to-right column, bit 0 at the top.
+"""Hand-drawn 8-row type. Each hex pair is one left-to-right column.
 
-Capitals fill rows 0-5 and descenders reach row 6. Saves store species names as
+Bit 0 is the top of the capitals and descenders reach bit 6. Bit 7 is the extra
+row above bit 0, used only by accents. Saves store species names as
 tile numbers that depend on glyph widths, so keep every width as it is.
 """
 from tiles import decode
@@ -24,14 +25,28 @@ COLUMNS = {
     '&':'1a251a28', '+':'081c08', '=':'141414', '*':'0a040a', '$':'267f32', '@':'3e49553e', '#':'2a7f2a',
     '[':'3f21', ']':'213f',
     '♡':'0e11214221110e', '☆':'0c74462146740c',  # the game's own glyphs $114 and $27
-    '~':'100808101008',  # native-style, for typed names
+    **dict(zip('áéíóúüñ', '1825a43c 1835ac28 3d80 1825a418 1c21a03c 1d20203d 3d8405b8'.split(),strict=True)),
+    **dict(zip('ÁÉÍÓÚÑ', '3c0a8a8a3c 3eaaaa22 22bea2 1c22a2a21c 1e20a0a01e 3e8488903e'.split(),strict=True)),
+    '¡':'7a', '°':'070507', '¿':'20505a40',
 }
 # Six-pixel digits for fields that print one digit per tile.
 WIDE_DIGITS='1e212121211e 0000223f20 223129292522 12212525251a 080c0a093f08 172525252519 1c2625252518 030131090503 1a252525251a 06292929190e'.split()
 
+def rows(cols):
+    """Advance, then eight one-byte pixel rows, accent row first."""
+    return bytes([len(cols)+1]+[sum(((v>>y)&1)<<(7-x) for x,v in enumerate(cols)) for y in (7,*range(7))])
+
 def glyph(c):
-    cols=bytes.fromhex(COLUMNS[c])
-    return bytes([len(cols)+1]+[sum(((v>>y)&1)<<(7-x) for x,v in enumerate(cols)) for y in range(7)])
+    return rows(bytes.fromhex(COLUMNS[c]))
+
+def record(g):
+    """Pack rows() into the eight bytes the renderer reads.
+
+    The accent row shares the first byte with the advance: four pixels, then
+    the advance in the low nibble.
+    """
+    if g[1]&15 or g[0]>15: raise ValueError('accent row reaches past the fourth column')
+    return bytes([g[1]|g[0]])+g[2:]
 
 def width(s):
     return sum(glyph(c)[0] for c in s)-1
@@ -40,34 +55,36 @@ def encode(pixels):
     if len(pixels)!=64 or max(pixels)>3: raise ValueError('invalid tile')
     return bytes(sum(((pixels[8*y+x]>>bit)&1)<<(7-x) for x in range(8)) for y in range(8) for bit in (0,1))
 
-def label(s,n,bg,ink):
+def label(s,n,bg,ink,letters=None):
+    """Tiles with s centred in them; letters overrides its columns."""
     w=8*n
-    if width(s)>w: raise ValueError(f'{s} needs {width(s)}px, limit {w}')
-    rows=[[bg]*w for _ in range(8)]
-    x=(w-width(s))//2
-    for c in s:
-        advance,*bits=glyph(c)
-        for y,v in enumerate(bits,1):
+    letters=[rows(cols) for cols in letters] if letters else [glyph(c) for c in s]
+    length=sum(g[0] for g in letters)-1
+    if length>w: raise ValueError(f'{s} needs {length}px, limit {w}')
+    cells=[[bg]*w for _ in range(8)]
+    x=(w-length)//2
+    for advance,*bits in letters:
+        for y,v in enumerate(bits):
             for i in range(advance-1):
-                if v & (128>>i): rows[y][x+i]=ink
+                if v & (128>>i): cells[y][x+i]=ink
         x+=advance
-    return b''.join(encode([p for row in rows for p in row[i:i+8]]) for i in range(0,w,8))
+    return b''.join(encode([p for row in cells for p in row[i:i+8]]) for i in range(0,w,8))
 
 def sign(raw,labels):
     # Six columns in a sixteen-tile-wide source sheet. Retain the irregular wood edges.
-    rows=[[p for x in range(6) for p in decode(raw[(y//8*16+x)*16:][:16])[y%8*8:][:8]] for y in range(48)]
+    cells=[[p for x in range(6) for p in decode(raw[(y//8*16+x)*16:][:16])[y%8*8:][:8]] for y in range(48)]
     for y in range(2,41):
-        for x in range(3,45): rows[y][x]=3
+        for x in range(3,45): cells[y][x]=3
     for s,top in zip(labels,(3,16,30),strict=True):
         if width(s)>42: raise ValueError(f'title overflow: {s}')
         x=(48-width(s))//2
         dots=set()
         for c in s:
             advance,*bits=glyph(c)
-            dots.update((x+i,top+y) for y,v in enumerate(bits) for i in range(advance-1) if v & (128>>i))
+            dots.update((x+i,top+y-1) for y,v in enumerate(bits) for i in range(advance-1) if v & (128>>i))
             x+=advance
         for x,y in dots:
             for j in (-1,0,1):
-                for i in (-1,0,1): rows[y+j][x+i]=0
-        for x,y in dots: rows[y][x]=2
-    return [b''.join(encode([p for row in rows[y:y+8] for p in row[x:x+8]]) for x in range(0,48,8)) for y in range(0,48,8)]
+                for i in (-1,0,1): cells[y+j][x+i]=0
+        for x,y in dots: cells[y][x]=2
+    return [b''.join(encode([p for row in cells[y:y+8] for p in row[x:x+8]]) for x in range(0,48,8)) for y in range(0,48,8)]

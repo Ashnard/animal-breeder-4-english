@@ -1,48 +1,49 @@
-# Animal Breeder 4 · English translation
+# Animal Breeder 4 · Traducción al español latinoamericano
 
-Unofficial English fan translation of *Animal Breeder 4* for Game Boy Color. The current version is **v1.0-rc4**, a release candidate.
+Traducción no oficial, hecha por fans, de *Animal Breeder 4* para Game Boy Color. La versión actual es la **v1.0-rc1** en español, una versión candidata. La versión en inglés está en la rama [master](https://github.com/Ashnard/animal-breeder-4-english/tree/master).
 
-## Screenshots
+## Capturas de pantalla
 
-![Title screen](docs/images/title.png)
+![Pantalla de título](docs/images/title.png)
 
 | | | |
 |:---:|:---:|:---:|
-| ![Ranch menu](docs/images/ranch.png) | ![Arlin's shop](docs/images/shop.png) | ![Town map](docs/images/town.png) |
-| ![Animal Encyclopedia](docs/images/encyclopedia.png) | ![Animal data sheet](docs/images/data-sheet.png) | ![Meeting Mim at the castle](docs/images/castle.png) |
+| ![Menú del rancho](docs/images/ranch.png) | ![La tienda de Arlin](docs/images/shop.png) | ![Mapa del pueblo](docs/images/town.png) |
+| ![Enciclopedia Animal](docs/images/encyclopedia.png) | ![Hoja de datos del Animal](docs/images/data-sheet.png) | ![Encuentro con Mim en el castillo](docs/images/castle.png) |
 
-## How to patch
+## Cómo aplicar el parche
 
-You need your own clean copy of the Japanese game. No ROM is included.
+Necesitas tu propia copia limpia del juego japonés. Aquí no se incluye ninguna ROM.
 
-1. Download the zip from [Releases](https://github.com/Ashnard/animal-breeder-4-english/releases) and unzip it to get `Animal_Breeder_4_EN_v1.0-rc4.bps`.
-2. Open [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in your browser, or use [Flips](https://github.com/Alcaro/Flips) on your computer.
-3. Choose your Japanese ROM as the original file and the `.bps` as the patch.
-4. Apply the patch and save the new `.gbc` file.
-5. Open the new file in a Game Boy Color emulator. Start it fresh; don't load a savestate from another version.
+1. Descarga el zip en español desde [Releases](https://github.com/Ashnard/animal-breeder-4-english/releases) y descomprímelo para obtener `Animal_Breeder_4_ES_v1.0-rc1.bps`.
+2. Abre [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) en tu navegador, o usa [Flips](https://github.com/Alcaro/Flips) en tu computadora.
+3. Elige tu ROM japonesa como archivo original y el `.bps` como parche.
+4. Aplica el parche y guarda el nuevo archivo `.gbc`.
+5. Abre el archivo nuevo en un emulador de Game Boy Color. Empieza desde cero: no cargues un savestate de otra versión.
 
-If the patcher reports a wrong checksum, your ROM isn't the clean Japanese version. Compare it with these values:
+Si el programa avisa que la suma de verificación no coincide, tu ROM no es la versión japonesa limpia. Compárala con estos valores:
 
-| | Japanese original | Patched v1.0-rc4 |
+| | Original japonés | Con el parche v1.0-rc1 |
 |---|---|---|
-| Size | 4,194,304 bytes | 4,194,304 bytes |
-| CRC32 | `83D838C3` | `176938B3` |
-| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `B162A40F8A3B1D072C96A2371AF13F97` |
-| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `cb97f3c451a2940e01ed10c0e06272d620e57da6` |
+| Tamaño | 4,194,304 bytes | 4,194,304 bytes |
+| CRC32 | `83D838C3` | `0E26F8F9` |
+| MD5 | `22D11B8D9670FB9B4CA84368F0F50CEE` | `8E37A89BB6BA844E4EBF6C9B718B26B2` |
+| SHA-1 | `2f7854cfc227ecc395551ea4c0b62256f0757514` | `60088a0e80658f85f9468c3ccf9a49d5579970db` |
 
-When naming your character, press Start to jump to OK and Select to switch between Latin letters, hiragana and katakana.
+Al escribir tu nombre, pulsa Start para ir a OK y Select para cambiar entre letras latinas, hiragana y katakana. El teclado incluye la ñ, pero no tiene vocales con acento.
 
-## Known issues
+## Problemas conocidos
 
-- Auditions, contests, exams, illness events and the endings are translated but haven't been played through in English.
-- Tested in the SameBoy emulator only, not on real hardware or flashcarts. Saves from v1.0-rc1 and v1.0-rc3 load in v1.0-rc4; saves from beta versions are untested.
+- Las audiciones, los concursos, los exámenes, las enfermedades y los finales están traducidos, pero nadie los ha jugado de principio a fin en español.
+- Solo se probó en el emulador SameBoy, no en una consola real ni en flashcarts.
+- No uses partidas guardadas de la versión en inglés: los nombres de los Animales pueden verse mal.
 
-## Credits
+## Créditos
 
-The original game belongs to its rights holders. This fan project is not affiliated with or endorsed by them. Corrections are welcome.
+El juego original pertenece a sus dueños. Este proyecto de fans no está afiliado a ellos ni cuenta con su respaldo. Las correcciones son bienvenidas.
 
-The English letters were drawn for this project. Kana, ♡ and ☆ use the game's own font.
+Las letras en español se dibujaron para este proyecto. Los kana, ♡ y ☆ usan la fuente del juego.
 
-To build the patch yourself, see [development notes](docs/development.md).
+Para crear el parche por tu cuenta, consulta las [notas de desarrollo](docs/development.md) (en inglés).
 
-<sub>AI disclosure: the translation, graphics redraws, tools and testing were made with AI assistance.</sub>
+<sub>Aviso sobre IA: la traducción, los gráficos redibujados, las herramientas y las pruebas se hicieron con ayuda de IA.</sub>

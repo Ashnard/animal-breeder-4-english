@@ -54,7 +54,7 @@ def check():
     path, banks = make_general_test()
     vram, wram = run_rom(path)
     d01c = wram[0x101c]
-    phrase = 'girl' if d01c == 0 else 'boy'
+    phrase = 'niña' if d01c == 0 else 'niño'
     want = chunk_tiles(f'Second {phrase} bank.')
     want = want.ljust(224, b'\0')
     got = vram[0x3400:0x3400 + 224]
